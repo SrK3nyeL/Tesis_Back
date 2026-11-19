@@ -8,6 +8,7 @@
   <title>{% block title %}Churn Intelligence{% endblock %}</title>
   <link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+  <link rel="stylesheet" href="{% static 'css/recommendations.css' %}">
 </head>
 <body>
   <aside class="sidebar" id="sidebar">
@@ -21,7 +22,9 @@
       <a class="{% if active_section == 'clientes' %}active{% endif %}" href="{% url 'dashboard:clientes' %}"><span>◎</span> Clientes</a>
       <a class="{% if active_section == 'resultados' %}active{% endif %}" href="{% url 'dashboard:resultados' %}"><span>▤</span> Resultados</a>
       <a class="{% if active_section == 'modelo' %}active{% endif %}" href="{% url 'dashboard:modelo' %}"><span>⌁</span> Modelo y metricas</a>
+      <a class="{% if active_section == 'guia' %}active{% endif %}" href="{% url 'dashboard:guia-datos' %}"><span>?</span> Guia de datos y API</a>
       {% if request.user.is_staff or request.user.rol == 'administrador' %}
+      <a class="{% if active_section == 'credenciales' %}active{% endif %}" href="{% url 'dashboard:credenciales' %}"><span>⌘</span> Credenciales API</a>
       <a class="{% if active_section == 'usuarios' %}active{% endif %}" href="{% url 'dashboard:usuarios' %}"><span>♙</span> Usuarios</a>
       {% endif %}
     </nav>

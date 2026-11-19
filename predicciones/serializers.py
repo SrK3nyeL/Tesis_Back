@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from clientes.models import Cliente
+from usuarios.permissions import puede_ver_global
 from .models import LotePrediccion, Prediccion, VersionModelo
 
 YES_NO = ("Yes", "No")
@@ -41,7 +42,11 @@ class PrediccionEntradaSerializer(serializers.Serializer):
     )
 
     def validate(self, attrs):
-        if "cliente" in attrs:
+        if cliente := attrs.get("cliente"):
+            request = self.context.get("request")
+            user = request.user if request is not None else self.context.get("user")
+            if user is not None and not puede_ver_global(user) and cliente.creado_por_id != user.pk:
+                raise serializers.ValidationError({"cliente": "No tiene acceso a este cliente."})
             return attrs
         missing = [field for field in self.feature_fields if field not in attrs]
         if missing:
@@ -70,12 +75,14 @@ class PrediccionSerializer(serializers.ModelSerializer):
     version_modelo = serializers.CharField(source="version_modelo.version", read_only=True)
     cliente_id = serializers.IntegerField(source="cliente.id", read_only=True, allow_null=True)
     creado_por = serializers.CharField(source="creado_por.username", read_only=True)
+    plan_accion = serializers.JSONField(read_only=True)
 
     class Meta:
         model = Prediccion
         fields = (
             "id", "cliente_id", "referencia_cliente", "abandono_predicho", "probabilidad",
-            "nivel_riesgo", "explicacion", "version_modelo", "duracion_ms", "creado_por", "creado_en",
+            "nivel_riesgo", "explicacion", "plan_accion", "version_modelo", "request_id",
+            "duracion_ms", "creado_por", "creado_en",
         )
 
 

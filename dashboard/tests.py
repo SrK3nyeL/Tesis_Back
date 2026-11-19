@@ -6,6 +6,7 @@ from rest_framework.test import APITestCase
 
 from clientes.models import Cliente
 from predicciones.models import LotePrediccion, Prediccion
+from integraciones.models import CredencialAPI
 from usuarios.models import Usuario
 
 
@@ -73,11 +74,21 @@ class FrontendOperativoTests(APITestCase):
             ("/predecir/", "Nueva prediccion"), ("/lotes/", "Historial de lotes"),
             ("/lotes/cargar/", "Cargar archivo CSV"), ("/clientes/", "Clientes"),
             ("/resultados/", "Resultados de prediccion"), ("/modelo/", "Modelo y metricas"),
+            ("/guia-datos/", "Guía de datos y API"),
         ):
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, text)
+
+    def test_guia_documenta_campos_api_y_descarga_csv(self):
+        response = self.client.get("/guia-datos/")
+        self.assertContains(response, "Diccionario de datos")
+        self.assertContains(response, "MonthlyCharges")
+        self.assertContains(response, "/api/v1/integracion/predicciones/")
+        template = self.client.get("/api/v1/integracion/plantilla.csv")
+        self.assertEqual(template.status_code, 200)
+        self.assertIn("attachment", template["Content-Disposition"])
 
     def test_formulario_web_genera_prediccion_y_detalle(self):
         response = self.client.post("/predecir/", self.prediction_payload)
@@ -85,6 +96,8 @@ class FrontendOperativoTests(APITestCase):
         self.assertRedirects(response, f"/resultados/{prediction.pk}/")
         detail = self.client.get(response.url)
         self.assertContains(detail, "Factores principales")
+        self.assertContains(detail, "Plan de retencion sugerido")
+        self.assertContains(detail, "Qué hacer")
         self.assertContains(detail, "WEB-001")
 
     def test_crud_web_registra_cliente_y_preselecciona_prediccion(self):
@@ -121,3 +134,31 @@ class FrontendOperativoTests(APITestCase):
         })
         self.assertRedirects(response, "/usuarios/")
         self.assertTrue(Usuario.objects.filter(username="nuevo").exists())
+
+    def test_gestion_web_de_credenciales_muestra_secreto_una_vez_y_revoca(self):
+        self.assertEqual(self.client.get("/credenciales-api/").status_code, 403)
+        admin = Usuario.objects.create_user(
+            username="adminapi", email="adminapi@example.com", password="ClaveAdmin123!",
+            rol=Usuario.Rol.ADMINISTRADOR,
+        )
+        integrator = Usuario.objects.create_user(
+            username="servicio", email="servicio@example.com", password="ClaveServicio123!",
+        )
+        self.client.force_login(admin)
+        response = self.client.post("/credenciales-api/nueva/", {
+            "usuario": integrator.pk,
+            "nombre": "CRM comercial",
+            "dias": 90,
+            "alcances": ["validate", "predict"],
+        })
+        self.assertRedirects(response, "/credenciales-api/", fetch_redirect_response=False)
+        credential = CredencialAPI.objects.get()
+        listing = self.client.get("/credenciales-api/")
+        self.assertContains(listing, "Se muestra una sola vez")
+        self.assertContains(listing, f"ci_{credential.prefijo}.")
+        second_view = self.client.get("/credenciales-api/")
+        self.assertNotContains(second_view, f"ci_{credential.prefijo}.")
+        revoked = self.client.post(f"/credenciales-api/{credential.pk}/revocar/")
+        self.assertRedirects(revoked, "/credenciales-api/")
+        credential.refresh_from_db()
+        self.assertFalse(credential.activa)

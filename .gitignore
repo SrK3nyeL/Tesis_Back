@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!.env.production.example
 *.py[cod]
 __pycache__/
 *.sqlite3

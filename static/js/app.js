@@ -17,4 +17,19 @@
     clientSelect.addEventListener("change", syncMode);
     syncMode();
   }
+
+  document.querySelectorAll("[data-copy-target]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const target = document.getElementById(button.dataset.copyTarget);
+      if (!target) return;
+      try {
+        await navigator.clipboard.writeText(target.textContent.trim());
+        const original = button.textContent;
+        button.textContent = "Copiado";
+        setTimeout(() => { button.textContent = original; }, 1600);
+      } catch (_) {
+        button.textContent = "Selecciona y copia";
+      }
+    });
+  });
 })();

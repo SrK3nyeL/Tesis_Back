@@ -1,5 +1,13 @@
 # Registro de ejecucion de pruebas CP-00 a CP-18
 
+## Actualización verificada - 18/11/2026
+
+La implementación definitiva se amplió y verificó con **55 pruebas automatizadas aprobadas**, `manage.py check` sin incidencias, `check --deploy` limpio con configuración de producción y migraciones aplicadas. El artefacto activo es `20261118T152452Z`, **Logistic Regression - Tuned Balanced**, con umbral OOF `0.51`. La versión web incorpora guía de 20 campos, carga individual/CSV y gestión administrativa de API keys. La integración agrega esquema JSON, plantilla, validación, predicción individual/lote, expiración, alcances, idempotencia y aislamiento por rol.
+
+La prueba independiente de 1,409 registros produjo: accuracy `0.742370`, precisión `0.509632`, recall `0.778075`, F1 `0.615873`, ROC-AUC `0.841541`, PR-AUC `0.633866`, TN=755, FP=280, FN=83 y TP=291. Se cumplieron **8/8 KPI**. La comparación de 10 configuraciones, el análisis de umbral, los intervalos bootstrap y las predicciones auditables están en `ml/reports/`.
+
+También se aprobaron cinco pruebas específicas del ciclo ML: selección por recall entre candidatos elegibles, elección de umbral con validación, cálculo de métricas/matriz, carga del formato Joblib de Colab y rechazo de artefactos incompatibles. Las fichas que siguen conservan la ejecución original del 10/11/2026 como evidencia histórica.
+
 Las siguientes fichas registran la ejecucion realizada el 10/11/2026 sobre el sistema Django v1.0. La suite completa ejecuto 35 pruebas automatizadas sin errores ni fallos, incluyendo API, modelo, autenticacion y flujos web.
 
 ## CP-00 Disponibilidad basica

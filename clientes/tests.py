@@ -1,6 +1,7 @@
 from rest_framework.test import APITestCase
 
 from usuarios.models import Usuario
+from clientes.models import Cliente
 
 
 class ClienteAPITests(APITestCase):
@@ -29,3 +30,15 @@ class ClienteAPITests(APITestCase):
         self.payload["total_charges"] = 0
         response = self.client.post("/api/v1/clientes/", self.payload, format="json")
         self.assertEqual(response.status_code, 400)
+
+    def test_analista_no_consulta_cliente_de_otro_usuario(self):
+        other = Usuario.objects.create_user(username="other", email="other@example.com", password="pass")
+        Cliente.objects.create(creado_por=other, **{
+            **self.payload,
+            "senior_citizen": False,
+            "monthly_charges": "60.50",
+            "total_charges": "726.00",
+        })
+        response = self.client.get("/api/v1/clientes/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)

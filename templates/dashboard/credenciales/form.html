@@ -1,0 +1,15 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Nueva credencial API | Churn Intelligence{% endblock %}
+{% block content %}
+<header><div><p class="eyebrow">Integración segura</p><h1>Nueva credencial API</h1><p class="muted">La clave secreta se mostrará una sola vez después de crearla.</p></div><a class="secondary-button" href="{% url 'dashboard:credenciales' %}">Volver</a></header>
+<form method="post" class="panel form-panel narrow-form" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="form-section"><div class="section-heading"><div><span class="step">1</span><h2>Identidad de la integración</h2></div><p>Asocia la actividad a un usuario responsable.</p></div><div class="form-grid two">
+    <div class="field"><label for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}</label>{{ form.nombre }}{{ form.nombre.errors }}</div>
+    <div class="field"><label for="{{ form.usuario.id_for_label }}">{{ form.usuario.label }}</label>{{ form.usuario }}{{ form.usuario.errors }}</div>
+    <div class="field"><label for="{{ form.dias.id_for_label }}">{{ form.dias.label }}</label>{{ form.dias }}<small>Máximo 365 días. Después debe emitirse una nueva clave.</small>{{ form.dias.errors }}</div>
+  </div></section>
+  <section class="form-section"><div class="section-heading"><div><span class="step">2</span><h2>Principio de mínimo privilegio</h2></div><p>Selecciona solo lo que este sistema necesita.</p></div><div class="scope-options">{{ form.alcances }}{{ form.alcances.errors }}</div></section>
+  <div class="form-actions"><a class="secondary-button" href="{% url 'dashboard:credenciales' %}">Cancelar</a><button class="primary-button" type="submit">Generar clave segura</button></div>
+</form>
+{% endblock %}

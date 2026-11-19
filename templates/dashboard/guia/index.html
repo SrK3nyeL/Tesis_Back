@@ -1,0 +1,82 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Guía de datos y API | Churn Intelligence{% endblock %}
+{% block content %}
+<header class="guide-header">
+  <div><p class="eyebrow">Centro de integración</p><h1>Guía de datos y API</h1><p class="muted">Todo lo necesario para predecir desde el panel, un CSV o un sistema externo.</p></div>
+  <a class="primary-button" href="{% url 'integraciones:csv-template' %}">Descargar plantilla CSV</a>
+</header>
+
+<section class="guide-hero">
+  <div><span class="guide-kicker">Contrato estable · API v1</span><h2>Un mismo esquema para tres formas de trabajo</h2><p>Los flujos individual, masivo y API usan exactamente la misma validación y el mismo modelo de regresión logística. No hay transformaciones distintas entre canales.</p></div>
+  <div class="guide-flow" aria-label="Flujo de procesamiento">
+    <div><b>01</b><span>Enviar datos</span></div><i>→</i><div><b>02</b><span>Validar</span></div><i>→</i><div><b>03</b><span>Predecir</span></div>
+  </div>
+</section>
+
+<nav class="guide-tabs" aria-label="Contenido de la guía">
+  <a href="#modalidades">Modalidades</a><a href="#campos">Diccionario de datos</a><a href="#api">Consumir la API</a><a href="#respuestas">Interpretar respuesta</a>
+</nav>
+
+<section id="modalidades" class="guide-section">
+  <div class="section-intro"><p class="eyebrow">Modalidades</p><h2>Elige cómo enviar la información</h2><p>Todos los caminos generan resultados trazables con versión del modelo, probabilidad y nivel de riesgo.</p></div>
+  <div class="channel-grid">
+    <article class="channel-card"><span class="channel-icon">01</span><h3>Predicción individual</h3><p>Para evaluar un cliente desde un formulario guiado o seleccionar uno previamente registrado.</p><a href="{% url 'dashboard:predecir' %}">Abrir formulario →</a></article>
+    <article class="channel-card"><span class="channel-icon">CSV</span><h3>Procesamiento por lote</h3><p>Para hasta {{ max_batch_rows }} filas. Las filas válidas se procesan y los errores se reportan por separado.</p><a href="{% url 'dashboard:lote-cargar' %}">Cargar archivo →</a></article>
+    <article class="channel-card featured"><span class="channel-icon">API</span><h3>Integración externa</h3><p>Para ERP, CRM u otros sistemas. Usa una API key revocable, JSON UTF-8 y endpoints versionados.</p><a href="#api">Ver contrato técnico →</a></article>
+  </div>
+</section>
+
+<section id="campos" class="guide-section">
+  <div class="section-intro split"><div><p class="eyebrow">Diccionario de datos</p><h2>{{ data_fields|length }} columnas documentadas</h2><p>Los valores categóricos deben enviarse exactamente como aparecen en la columna “Valores permitidos”.</p></div><a class="secondary-button" href="{% url 'integraciones:csv-template' %}">Descargar ejemplo válido</a></div>
+  <div class="panel schema-panel"><div class="table-wrap"><table class="schema-table">
+    <thead><tr><th>Campo</th><th>Descripción</th><th>Tipo</th><th>Valores permitidos / rango</th><th>Ejemplo</th></tr></thead>
+    <tbody>{% for field in data_fields %}<tr>
+      <td><code>{{ field.name }}</code><small>{{ field.label }} · {{ field.group }}</small>{% if field.required %}<span class="required-tag">Requerido</span>{% else %}<span class="optional-tag">Opcional</span>{% endif %}</td>
+      <td>{{ field.description }}</td><td><span class="type-tag">{{ field.type }}</span></td>
+      <td>{% if field.allowed_values %}{% for value in field.allowed_values %}<code class="value-chip">{{ value }}</code>{% endfor %}{% else %}{{ field.minimum }} a {{ field.maximum }}{% endif %}</td>
+      <td><code>{{ field.example }}</code></td>
+    </tr>{% endfor %}</tbody>
+  </table></div></div>
+</section>
+
+<section id="api" class="guide-section">
+  <div class="section-intro"><p class="eyebrow">Integración REST</p><h2>Consumir como servicio externo</h2><p>Los usuarios humanos pueden obtener un token. Para un CRM o ERP se recomienda una API key con expiración y alcances. Nunca incluyas credenciales en URLs, repositorios ni archivos CSV.</p></div>
+  <div class="api-layout">
+    <div class="endpoint-list">
+      <article><span class="method get">GET</span><div><code>/api/v1/integracion/esquema/</code><p>Contrato JSON legible por máquinas. No requiere autenticación.</p></div></article>
+      <article><span class="method post">POST</span><div><code>/api/v1/integracion/validar/</code><p>Valida datos sin generar ni guardar una predicción.</p></div></article>
+      <article><span class="method post">POST</span><div><code>/api/v1/integracion/predicciones/</code><p>Genera una predicción individual trazable.</p></div></article>
+      <article><span class="method post">POST</span><div><code>/api/v1/integracion/predicciones/lote/</code><p>Acepta <code>registros</code> JSON o un archivo multipart <code>archivo</code>.</p></div></article>
+      <article><span class="method get">GET</span><div><code>/health/</code><p>Comprueba disponibilidad de aplicación y base de datos.</p></div></article>
+    </div>
+    <div class="code-stack">
+      <article class="code-card"><div><span>1. Obtener token</span><button type="button" data-copy-target="loginCode">Copiar</button></div><pre id="loginCode">curl -X POST "{{ login_url }}" \
+  -H "Content-Type: application/json" \
+  -d '{"username":"analista","password":"su-clave"}'</pre></article>
+      <article class="code-card"><div><span>API key para sistemas</span><button type="button" data-copy-target="apiKeyCode">Copiar</button></div><pre id="apiKeyCode">python manage.py crear_credencial_api \
+  --usuario integrador \
+  --nombre "CRM principal" \
+  --dias 90 \
+  --alcances validate,predict,batch
+
+Authorization: ApiKey ci_PREFIJO.SECRETO</pre></article>
+      <article class="code-card"><div><span>2. Predecir</span><button type="button" data-copy-target="predictCode">Copiar</button></div><pre id="predictCode">curl -X POST "{{ api_url }}" \
+  -H "Authorization: Token SU_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "X-Request-ID: CRM-2026-0001" \
+  -d '{{ example_json }}'</pre></article>
+    </div>
+  </div>
+</section>
+
+<section id="respuestas" class="guide-section response-guide">
+  <div class="section-intro"><p class="eyebrow">Respuesta</p><h2>Cómo interpretar el resultado</h2></div>
+  <div class="response-grid">
+    <article><b>probabilidad</b><strong>0.00 — 1.00</strong><p>Estimación de que el cliente abandone. Multiplica por 100 para mostrar porcentaje.</p></article>
+    <article><b>nivel_riesgo</b><strong>bajo · medio · alto</strong><p>Segmentación operativa. Alto empieza en 0.70 y bajo termina antes de 0.30.</p></article>
+    <article><b>abandono_predicho</b><strong>true · false</strong><p>Clasificación usando el umbral validado del modelo, actualmente 0.51.</p></article>
+    <article><b>version_modelo</b><strong>Trazabilidad</strong><p>Permite saber exactamente qué artefacto produjo el resultado.</p></article>
+  </div>
+  <div class="info-callout"><b>Códigos HTTP:</b> 200 validación correcta · 201 predicción creada · 400 datos inválidos · 401 token ausente o inválido · 503 modelo no disponible.</div>
+</section>
+{% endblock %}

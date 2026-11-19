@@ -6,7 +6,7 @@ from predicciones.serializers import PrediccionEntradaSerializer
 from .model_service import ChurnModelService, ModeloNoDisponible
 
 
-def guardar_prediccion(*, user, validated_data, lote=None, version=None):
+def guardar_prediccion(*, user, validated_data, lote=None, version=None, request_id="", request_hash=""):
     """Punto unico de escritura usado por la API y las vistas HTML."""
     payload = PrediccionEntradaSerializer.model_payload(validated_data)
     result = ChurnModelService.predecir(payload)
@@ -19,22 +19,26 @@ def guardar_prediccion(*, user, validated_data, lote=None, version=None):
         lote=lote,
         version_modelo=version or ChurnModelService.version_modelo(),
         creado_por=user,
+        request_id=request_id,
+        request_hash=request_hash,
         **result,
     )
 
 
-def procesar_lote(*, user, rows, file_name, first_row=1):
+def procesar_lote(*, user, rows, file_name, first_row=1, request_id="", request_hash=""):
     """Procesa parcialmente un lote y conserva los errores por numero de fila."""
     batch = LotePrediccion.objects.create(
         nombre_archivo=file_name,
         total_registros=len(rows),
         creado_por=user,
+        request_id=request_id,
+        request_hash=request_hash,
     )
     errors, successful = [], 0
     try:
         version = ChurnModelService.version_modelo()
         for row_number, row in enumerate(rows, start=first_row):
-            serializer = PrediccionEntradaSerializer(data=row)
+            serializer = PrediccionEntradaSerializer(data=row, context={"user": user})
             if serializer.is_valid():
                 guardar_prediccion(
                     user=user,

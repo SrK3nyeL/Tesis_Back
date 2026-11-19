@@ -6,6 +6,21 @@
   <div><span>Clasificacion</span><h2>{% if prediccion.abandono_predicho %}Posible abandono{% else %}Probable permanencia{% endif %}</h2><p>Riesgo {{ prediccion.get_nivel_riesgo_display|lower }}</p></div>
   <div class="probability-ring" style="--value:{{ prediccion.probabilidad }}"><strong>{% widthratio prediccion.probabilidad 1 100 %}%</strong><span>probabilidad</span></div>
 </section>
+<section class="panel action-plan-panel {{ prediccion.nivel_riesgo }}">
+  <div class="action-plan-head">
+    <div><p class="eyebrow">Siguiente mejor accion</p><h2>Plan de retencion sugerido</h2><p>{{ prediccion.plan_accion.resumen }}</p></div>
+    <div class="action-deadline"><span>Prioridad {{ prediccion.plan_accion.prioridad }}</span><strong>{{ prediccion.plan_accion.plazo }}</strong></div>
+  </div>
+  <div class="action-list">
+    {% for item in prediccion.plan_accion.acciones %}
+      <article class="action-card">
+        <span class="action-number">{{ forloop.counter|stringformat:"02d" }}</span>
+        <div><h3>{{ item.titulo }}</h3><p><b>Señal:</b> {{ item.motivo }}</p><p><b>Qué hacer:</b> {{ item.accion }}</p><small>Seguimiento: {{ item.indicador }}</small></div>
+      </article>
+    {% endfor %}
+  </div>
+  <p class="action-note">{{ prediccion.plan_accion.nota }}</p>
+</section>
 <section class="grid-two detail-grid">
   <article class="panel"><div class="panel-title"><div><p class="eyebrow">Interpretabilidad</p><h2>Factores principales</h2></div></div>
     <div class="factor-list">{% for factor in prediccion.explicacion %}<div class="factor"><div><b>{{ factor.variable }}</b><span>{{ factor.direccion|capfirst }} el riesgo</span></div><strong class="{% if factor.direccion == 'aumenta' %}positive{% else %}negative{% endif %}">{{ factor.contribucion|floatformat:4 }}</strong></div>{% empty %}<p class="empty">El modelo no genero factores individuales.</p>{% endfor %}</div>

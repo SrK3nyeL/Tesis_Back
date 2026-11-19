@@ -56,8 +56,11 @@ class CasosPruebaDocumentoTests(APITestCase):
 
     def test_cp00_disponibilidad_basica(self):
         health = self.client.get("/health/")
+        ready = self.client.get("/ready/")
         model = self.client.get("/api/v1/predicciones/modelo/activo/")
         self.assertEqual(health.status_code, 200)
+        self.assertEqual(ready.status_code, 200)
+        self.assertEqual(ready.data["checks"], {"database": "ok", "model": "ok"})
         self.assertEqual(health.data["database"], "ok")
         self.assertEqual(model.status_code, 200)
         self.assertTrue(Path(settings.CHURN_MODEL_PATH).is_file())
@@ -165,9 +168,11 @@ class CasosPruebaDocumentoTests(APITestCase):
     def test_cp13_evaluacion_independiente_con_baseline_y_kpis(self):
         artifact = ChurnModelService.artifact()
         candidates = artifact["configuration"]["candidate_results"]
-        self.assertIn("DummyClassifier", candidates)
-        self.assertIn("LogisticRegression", candidates)
-        self.assertIn("RandomForestClassifier", candidates)
+        self.assertIn("Baseline", candidates)
+        self.assertIn("Logistic Regression - Balanced", candidates)
+        self.assertIn("Random Forest - Balanced", candidates)
+        self.assertGreaterEqual(len(candidates), 10)
+        self.assertFalse(artifact["configuration"]["test_used_for_selection"])
         self.assertIn("recall", artifact["configuration"]["selection_rule"])
         for metric in ("accuracy", "precision", "recall", "f1_score", "roc_auc", "pr_auc", "false_negative_rate"):
             self.assertIn(metric, artifact["metrics"])

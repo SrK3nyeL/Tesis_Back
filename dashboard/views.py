@@ -1,5 +1,7 @@
 import csv
 import io
+import json
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
@@ -8,18 +10,29 @@ from django.db.models import Avg, Count
 from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 from django.views import View
 from django.views.generic import CreateView, DetailView, FormView, ListView, TemplateView, UpdateView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from clientes.models import Cliente
+from integraciones.schema import CSV_COLUMNS, DATA_FIELDS, EXAMPLE_PAYLOAD
+from integraciones.models import CredencialAPI
 from predicciones.models import LotePrediccion, Prediccion, VersionModelo
 from predicciones.services.model_service import ChurnModelService, ModeloNoDisponible
 from predicciones.services.prediction_service import guardar_prediccion, procesar_lote
 from usuarios.models import Usuario
+from usuarios.permissions import puede_ver_global
 
-from .forms import CargaLoteForm, ClienteForm, PrediccionForm, UsuarioCreateForm, UsuarioUpdateForm
+from .forms import (
+    CargaLoteForm,
+    ClienteForm,
+    CredencialAPIForm,
+    PrediccionForm,
+    UsuarioCreateForm,
+    UsuarioUpdateForm,
+)
 
 
 class NavigationMixin:
@@ -37,8 +50,12 @@ class AdministradorRequiredMixin(LoginRequiredMixin, UserPassesTestMixin):
         return user.is_staff or user.rol == Usuario.Rol.ADMINISTRADOR
 
 
-def dashboard_data():
+def dashboard_data(user):
     predictions = Prediccion.objects.all()
+    clients = Cliente.objects.all()
+    if not puede_ver_global(user):
+        predictions = predictions.filter(creado_por=user)
+        clients = clients.filter(creado_por=user)
     total = predictions.count()
     churn_count = predictions.filter(abandono_predicho=True).count()
     risk_counts = {
@@ -55,11 +72,11 @@ def dashboard_data():
         .annotate(total=Count("id"), probabilidad_promedio=Avg("probabilidad"))
         .order_by("fecha")
     )[-14:]
-    contracts = list(Cliente.objects.values("contract").annotate(total=Count("id")).order_by("contract"))
+    contracts = list(clients.values("contract").annotate(total=Count("id")).order_by("contract"))
     model = VersionModelo.objects.filter(activo=True).first()
     return {
         "total_predicciones": total,
-        "clientes_registrados": Cliente.objects.filter(activo=True).count(),
+        "clientes_registrados": clients.filter(activo=True).count(),
         "abandono_predicho": churn_count,
         "tasa_abandono": round(churn_count * 100 / total, 1) if total else 0,
         "probabilidad_promedio": round((predictions.aggregate(value=Avg("probabilidad"))["value"] or 0) * 100, 1),
@@ -78,7 +95,7 @@ class DashboardView(LoginRequiredMixin, NavigationMixin, TemplateView):
     active_section = "dashboard"
 
     def get_context_data(self, **kwargs):
-        return {**super().get_context_data(**kwargs), **dashboard_data()}
+        return {**super().get_context_data(**kwargs), **dashboard_data(self.request.user)}
 
 
 class PrediccionNuevaView(LoginRequiredMixin, NavigationMixin, FormView):
@@ -86,10 +103,18 @@ class PrediccionNuevaView(LoginRequiredMixin, NavigationMixin, FormView):
     form_class = PrediccionForm
     active_section = "predecir"
 
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
     def get_initial(self):
         initial = super().get_initial()
         if client_id := self.request.GET.get("cliente"):
-            initial["cliente"] = Cliente.objects.filter(pk=client_id, activo=True).first()
+            clients = Cliente.objects.filter(pk=client_id, activo=True)
+            if not puede_ver_global(self.request.user):
+                clients = clients.filter(creado_por=self.request.user)
+            initial["cliente"] = clients.first()
         return initial
 
     def form_valid(self, form):
@@ -110,10 +135,22 @@ class CargaLoteView(LoginRequiredMixin, NavigationMixin, FormView):
     form_class = CargaLoteForm
     active_section = "lotes"
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["max_batch_rows"] = settings.CHURN_MAX_BATCH_ROWS
+        context["max_upload_mb"] = settings.CHURN_MAX_UPLOAD_BYTES / (1024 * 1024)
+        context["csv_columns"] = CSV_COLUMNS
+        return context
+
     def form_valid(self, form):
         uploaded = form.cleaned_data["archivo"]
         try:
-            rows = list(csv.DictReader(io.StringIO(uploaded.read().decode("utf-8-sig"))))
+            reader = csv.DictReader(io.StringIO(uploaded.read().decode("utf-8-sig")))
+            missing = [column for column in CSV_COLUMNS if column not in (reader.fieldnames or [])]
+            if missing:
+                form.add_error("archivo", f"Faltan columnas requeridas: {', '.join(missing)}")
+                return self.form_invalid(form)
+            rows = list(reader)
         except UnicodeDecodeError:
             form.add_error("archivo", "El archivo debe estar codificado en UTF-8.")
             return self.form_invalid(form)
@@ -146,14 +183,22 @@ class LoteListView(LoginRequiredMixin, NavigationMixin, ListView):
     context_object_name = "lotes"
     paginate_by = 20
     active_section = "lotes"
-    queryset = LotePrediccion.objects.select_related("creado_por")
+    def get_queryset(self):
+        queryset = LotePrediccion.objects.select_related("creado_por")
+        if not puede_ver_global(self.request.user):
+            queryset = queryset.filter(creado_por=self.request.user)
+        return queryset
 
 
 class LoteDetailView(LoginRequiredMixin, NavigationMixin, DetailView):
     template_name = "dashboard/lotes/detail.html"
     context_object_name = "lote"
     active_section = "lotes"
-    queryset = LotePrediccion.objects.select_related("creado_por").prefetch_related("predicciones")
+    def get_queryset(self):
+        queryset = LotePrediccion.objects.select_related("creado_por").prefetch_related("predicciones")
+        if not puede_ver_global(self.request.user):
+            queryset = queryset.filter(creado_por=self.request.user)
+        return queryset
 
 
 class PrediccionListView(LoginRequiredMixin, NavigationMixin, ListView):
@@ -164,6 +209,8 @@ class PrediccionListView(LoginRequiredMixin, NavigationMixin, ListView):
 
     def get_queryset(self):
         queryset = Prediccion.objects.select_related("cliente", "version_modelo", "creado_por")
+        if not puede_ver_global(self.request.user):
+            queryset = queryset.filter(creado_por=self.request.user)
         if risk := self.request.GET.get("riesgo"):
             queryset = queryset.filter(nivel_riesgo=risk)
         if churn := self.request.GET.get("abandono"):
@@ -183,7 +230,11 @@ class PrediccionDetailView(LoginRequiredMixin, NavigationMixin, DetailView):
     template_name = "dashboard/predicciones/detail.html"
     context_object_name = "prediccion"
     active_section = "resultados"
-    queryset = Prediccion.objects.select_related("cliente", "version_modelo", "creado_por", "lote")
+    def get_queryset(self):
+        queryset = Prediccion.objects.select_related("cliente", "version_modelo", "creado_por", "lote")
+        if not puede_ver_global(self.request.user):
+            queryset = queryset.filter(creado_por=self.request.user)
+        return queryset
 
 
 class ClienteListView(LoginRequiredMixin, NavigationMixin, ListView):
@@ -194,6 +245,8 @@ class ClienteListView(LoginRequiredMixin, NavigationMixin, ListView):
 
     def get_queryset(self):
         queryset = Cliente.objects.select_related("creado_por")
+        if not puede_ver_global(self.request.user):
+            queryset = queryset.filter(creado_por=self.request.user)
         if search := self.request.GET.get("buscar"):
             queryset = queryset.filter(customer_id__icontains=search)
         if contract := self.request.GET.get("contrato"):
@@ -223,6 +276,12 @@ class ClienteUpdateView(LoginRequiredMixin, NavigationMixin, UpdateView):
     model = Cliente
     active_section = "clientes"
 
+    def get_queryset(self):
+        queryset = Cliente.objects.all()
+        if not puede_ver_global(self.request.user):
+            queryset = queryset.filter(creado_por=self.request.user)
+        return queryset
+
     def form_valid(self, form):
         messages.success(self.request, "Cliente actualizado correctamente.")
         return super().form_valid(form)
@@ -243,6 +302,66 @@ class ModeloView(LoginRequiredMixin, NavigationMixin, TemplateView):
             context["modelo_error"] = str(exc)
         context["historial"] = VersionModelo.objects.all()[:10]
         return context
+
+
+class GuiaDatosView(LoginRequiredMixin, NavigationMixin, TemplateView):
+    template_name = "dashboard/guia/index.html"
+    active_section = "guia"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        api_url = self.request.build_absolute_uri("/api/v1/integracion/predicciones/")
+        login_url = self.request.build_absolute_uri("/api/v1/auth/login/")
+        context.update({
+            "data_fields": DATA_FIELDS,
+            "csv_columns": CSV_COLUMNS,
+            "example_json": json.dumps(EXAMPLE_PAYLOAD, indent=2, ensure_ascii=False),
+            "api_url": api_url,
+            "login_url": login_url,
+            "max_batch_rows": settings.CHURN_MAX_BATCH_ROWS,
+        })
+        return context
+
+
+class CredencialAPIListView(AdministradorRequiredMixin, NavigationMixin, ListView):
+    template_name = "dashboard/credenciales/list.html"
+    context_object_name = "credenciales"
+    active_section = "credenciales"
+    queryset = CredencialAPI.objects.select_related("usuario")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["nueva_credencial"] = self.request.session.pop("nueva_credencial_api", None)
+        return context
+
+
+class CredencialAPICreateView(AdministradorRequiredMixin, NavigationMixin, FormView):
+    template_name = "dashboard/credenciales/form.html"
+    form_class = CredencialAPIForm
+    active_section = "credenciales"
+
+    def form_valid(self, form):
+        credential, raw_key = CredencialAPI.generar(
+            usuario=form.cleaned_data["usuario"],
+            nombre=form.cleaned_data["nombre"],
+            alcances=form.cleaned_data["alcances"],
+            expira_en=timezone.now() + timedelta(days=form.cleaned_data["dias"]),
+        )
+        self.request.session["nueva_credencial_api"] = {
+            "nombre": credential.nombre,
+            "clave": raw_key,
+        }
+        messages.success(self.request, "Credencial creada. Copia la clave antes de salir de la página.")
+        return redirect("dashboard:credenciales")
+
+
+class CredencialAPIRevokeView(AdministradorRequiredMixin, View):
+    def post(self, request, pk):
+        credential = get_object_or_404(CredencialAPI, pk=pk)
+        credential.activa = False
+        credential.save(update_fields=["activa"])
+        messages.success(request, "Credencial API revocada.")
+        return redirect("dashboard:credenciales")
 
 
 class UsuarioListView(AdministradorRequiredMixin, NavigationMixin, ListView):
@@ -290,7 +409,7 @@ class UsuarioToggleActiveView(AdministradorRequiredMixin, View):
 
 class DashboardAPIView(APIView):
     def get(self, request):
-        data = dashboard_data()
+        data = dashboard_data(request.user)
         model = data.pop("modelo")
         recent = data.pop("recientes")
         data["modelo"] = None if model is None else {

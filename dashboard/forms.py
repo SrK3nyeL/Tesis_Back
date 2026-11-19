@@ -1,9 +1,12 @@
 from django import forms
+from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 
 from clientes.models import Cliente
+from integraciones.models import CredencialAPI
 from predicciones.serializers import PrediccionEntradaSerializer
 from usuarios.models import Usuario
+from usuarios.permissions import puede_ver_global
 
 YES_NO = (("Yes", "Si"), ("No", "No"))
 INTERNET_OPTION = (("Yes", "Si"), ("No", "No"), ("No internet service", "Sin internet"))
@@ -47,9 +50,13 @@ class PrediccionForm(StyledFormMixin, forms.Form):
     MonthlyCharges = forms.DecimalField(min_value=0, max_value=10000, required=False, label="Cargo mensual")
     TotalCharges = forms.DecimalField(min_value=0, max_value=1000000, required=False, label="Cargo total")
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["cliente"].queryset = Cliente.objects.filter(activo=True)
+        self.user = user
+        clients = Cliente.objects.filter(activo=True)
+        if user is not None and not puede_ver_global(user):
+            clients = clients.filter(creado_por=user)
+        self.fields["cliente"].queryset = clients
         self.apply_styles()
 
     def clean(self):
@@ -66,7 +73,7 @@ class PrediccionForm(StyledFormMixin, forms.Form):
                     payload[field] = float(value) if field in {"MonthlyCharges", "TotalCharges"} else value
             if cleaned.get("customerID"):
                 payload["customerID"] = cleaned["customerID"]
-        serializer = PrediccionEntradaSerializer(data=payload)
+        serializer = PrediccionEntradaSerializer(data=payload, context={"user": self.user})
         if not serializer.is_valid():
             for field, errors in serializer.errors.items():
                 target = field if field in self.fields else None
@@ -92,6 +99,9 @@ class CargaLoteForm(StyledFormMixin, forms.Form):
         uploaded = self.cleaned_data["archivo"]
         if not uploaded.name.lower().endswith(".csv"):
             raise forms.ValidationError("Seleccione un archivo con extension .csv.")
+        if uploaded.size > settings.CHURN_MAX_UPLOAD_BYTES:
+            max_mb = settings.CHURN_MAX_UPLOAD_BYTES / (1024 * 1024)
+            raise forms.ValidationError(f"El archivo supera el maximo de {max_mb:g} MB.")
         return uploaded
 
 
@@ -147,3 +157,26 @@ class UsuarioUpdateForm(StyledFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.apply_styles()
+
+
+class CredencialAPIForm(StyledFormMixin, forms.Form):
+    usuario = forms.ModelChoiceField(queryset=Usuario.objects.none(), label="Usuario responsable")
+    nombre = forms.CharField(max_length=120, label="Nombre de la integración")
+    dias = forms.IntegerField(min_value=1, max_value=365, initial=90, label="Vigencia en días")
+    alcances = forms.MultipleChoiceField(
+        choices=(("validate", "Validar datos"), ("predict", "Predicción individual"), ("batch", "Procesamiento por lote")),
+        initial=("validate", "predict", "batch"),
+        widget=forms.CheckboxSelectMultiple,
+        label="Alcances permitidos",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["usuario"].queryset = Usuario.objects.filter(is_active=True)
+        self.apply_styles()
+
+    def clean_alcances(self):
+        scopes = self.cleaned_data["alcances"]
+        if set(scopes) - CredencialAPI.SCOPES:
+            raise forms.ValidationError("Existe un alcance no reconocido.")
+        return scopes

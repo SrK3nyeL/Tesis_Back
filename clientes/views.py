@@ -3,6 +3,7 @@ from rest_framework import viewsets
 
 from .models import Cliente
 from .serializers import ClienteSerializer
+from usuarios.permissions import puede_ver_global
 
 
 class ClienteViewSet(viewsets.ModelViewSet):
@@ -10,6 +11,8 @@ class ClienteViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = Cliente.objects.select_related("creado_por").all()
+        if not puede_ver_global(self.request.user):
+            queryset = queryset.filter(creado_por=self.request.user)
         if activo := self.request.query_params.get("activo"):
             queryset = queryset.filter(activo=activo.lower() in {"1", "true", "si"})
         if contract := self.request.query_params.get("contrato"):

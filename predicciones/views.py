@@ -1,6 +1,7 @@
 import csv
 import io
 
+from django.conf import settings
 from django.http import HttpResponse
 from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
@@ -17,11 +18,19 @@ from .serializers import (
 )
 from .services.model_service import ChurnModelService, ModeloNoDisponible
 from .services.prediction_service import guardar_prediccion, procesar_lote
+from integraciones.schema import CSV_COLUMNS
+from usuarios.permissions import puede_ver_global
+
+
+def safe_csv_cell(value):
+    """Evita que una referencia externa sea interpretada como fórmula por Excel."""
+    text = str(value)
+    return f"'{text}" if text.lstrip().startswith(("=", "+", "-", "@")) else text
 
 
 class PrediccionIndividualView(APIView):
     def post(self, request):
-        serializer = PrediccionEntradaSerializer(data=request.data)
+        serializer = PrediccionEntradaSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         try:
             prediction = guardar_prediccion(user=request.user, validated_data=serializer.validated_data)
@@ -38,18 +47,23 @@ class PrediccionLoteView(APIView):
         if uploaded:
             if not uploaded.name.lower().endswith(".csv"):
                 return Response({"detalle": "El archivo debe tener extension CSV."}, status=400)
+            if uploaded.size > settings.CHURN_MAX_UPLOAD_BYTES:
+                return Response({"detalle": "El archivo supera el tamaño maximo permitido."}, status=400)
             try:
                 content = uploaded.read().decode("utf-8-sig")
             except UnicodeDecodeError:
                 return Response({"detalle": "El CSV debe estar codificado en UTF-8."}, status=400)
-            rows = list(csv.DictReader(io.StringIO(content)))
+            reader = csv.DictReader(io.StringIO(content))
+            missing = [column for column in CSV_COLUMNS if column not in (reader.fieldnames or [])]
+            if missing:
+                return Response({"detalle": "Faltan columnas requeridas.", "columnas_faltantes": missing}, status=400)
+            rows = list(reader)
             file_name = uploaded.name
         else:
             rows = request.data.get("registros", [])
             file_name = "solicitud-json"
         if not isinstance(rows, list) or not rows:
             return Response({"detalle": "Envie un archivo CSV o una lista no vacia en 'registros'."}, status=400)
-        from django.conf import settings
         if len(rows) > settings.CHURN_MAX_BATCH_ROWS:
             return Response({"detalle": f"El lote supera el maximo de {settings.CHURN_MAX_BATCH_ROWS} filas."}, status=400)
 
@@ -68,6 +82,8 @@ class PrediccionViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         queryset = Prediccion.objects.select_related("cliente", "version_modelo", "creado_por")
+        if not puede_ver_global(self.request.user):
+            queryset = queryset.filter(creado_por=self.request.user)
         if risk := self.request.query_params.get("riesgo"):
             queryset = queryset.filter(nivel_riesgo=risk)
         if churn := self.request.query_params.get("abandono"):
@@ -86,6 +102,7 @@ class PrediccionViewSet(viewsets.ReadOnlyModelViewSet):
             "version_modelo": prediction.version_modelo.version,
             "probabilidad": prediction.probabilidad,
             "factores": prediction.explicacion,
+            "plan_accion": prediction.plan_accion,
         })
 
     @action(detail=False, methods=["get"])
@@ -96,15 +113,20 @@ class PrediccionViewSet(viewsets.ReadOnlyModelViewSet):
         writer.writerow(["id", "cliente", "abandono_predicho", "probabilidad", "nivel_riesgo", "modelo", "fecha"])
         for item in self.filter_queryset(self.get_queryset()).iterator():
             writer.writerow([
-                item.id, item.referencia_cliente, item.abandono_predicho, item.probabilidad,
+                item.id, safe_csv_cell(item.referencia_cliente), item.abandono_predicho, item.probabilidad,
                 item.nivel_riesgo, item.version_modelo.version, item.creado_en.isoformat(),
             ])
         return response
 
 
 class LotePrediccionListView(generics.ListAPIView):
-    queryset = LotePrediccion.objects.select_related("creado_por")
     serializer_class = LotePrediccionSerializer
+
+    def get_queryset(self):
+        queryset = LotePrediccion.objects.select_related("creado_por")
+        if not puede_ver_global(self.request.user):
+            queryset = queryset.filter(creado_por=self.request.user)
+        return queryset
 
 
 class ModeloActivoView(APIView):

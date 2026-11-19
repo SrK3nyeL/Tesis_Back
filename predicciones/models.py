@@ -25,7 +25,13 @@ class VersionModelo(models.Model):
         verbose_name_plural = "versiones del modelo"
 
     def save(self, *args, **kwargs):
-        if self.activo:
+        # Evita ejecutar un UPDATE global cada vez que se sincronizan los mismos
+        # metadatos. Solo se desactivan otras versiones al activar esta version.
+        activating = self.activo and (
+            self._state.adding
+            or not type(self).objects.filter(pk=self.pk, activo=True).exists()
+        )
+        if activating:
             VersionModelo.objects.exclude(pk=self.pk).update(activo=False)
         super().save(*args, **kwargs)
 
@@ -47,12 +53,21 @@ class LotePrediccion(models.Model):
     registros_exitosos = models.PositiveIntegerField(default=0)
     registros_fallidos = models.PositiveIntegerField(default=0)
     errores = models.JSONField(default=list)
+    request_id = models.CharField(max_length=100, blank=True, db_index=True)
+    request_hash = models.CharField(max_length=64, blank=True)
     creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="lotes_prediccion")
     creado_en = models.DateTimeField(auto_now_add=True)
     finalizado_en = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-creado_en"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["creado_por", "request_id"],
+                condition=~models.Q(request_id=""),
+                name="unique_batch_request_per_user",
+            )
+        ]
 
 
 class Prediccion(models.Model):
@@ -70,6 +85,8 @@ class Prediccion(models.Model):
     probabilidad = models.FloatField(validators=[MinValueValidator(0), MaxValueValidator(1)])
     nivel_riesgo = models.CharField(max_length=10, choices=NivelRiesgo.choices, db_index=True)
     explicacion = models.JSONField(default=list)
+    request_id = models.CharField(max_length=100, blank=True, db_index=True)
+    request_hash = models.CharField(max_length=64, blank=True)
     version_modelo = models.ForeignKey(VersionModelo, on_delete=models.PROTECT, related_name="predicciones")
     lote = models.ForeignKey(LotePrediccion, on_delete=models.SET_NULL, null=True, blank=True, related_name="predicciones")
     duracion_ms = models.PositiveIntegerField(default=0)
@@ -82,8 +99,21 @@ class Prediccion(models.Model):
             models.Index(fields=["nivel_riesgo", "-creado_en"]),
             models.Index(fields=["abandono_predicho", "-creado_en"]),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["creado_por", "request_id"],
+                condition=~models.Q(request_id=""),
+                name="unique_prediction_request_per_user",
+            )
+        ]
         verbose_name = "prediccion"
         verbose_name_plural = "predicciones"
 
     def __str__(self):
         return f"{self.referencia_cliente or self.pk}: {self.probabilidad:.2%}"
+
+    @property
+    def plan_accion(self):
+        from .services.recommendation_service import generar_plan_accion
+
+        return generar_plan_accion(self.datos_entrada, self.nivel_riesgo)

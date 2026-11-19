@@ -5,6 +5,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from predicciones.services.model_service import ChurnModelService, ModeloNoDisponible
+
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -23,12 +25,38 @@ def health(request):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+def readiness(request):
+    """Comprueba dependencias necesarias para aceptar predicciones."""
+    checks = {"database": "ok", "model": "ok"}
+    version = None
+    try:
+        connection.ensure_connection()
+    except Exception:
+        checks["database"] = "error"
+    try:
+        artifact = ChurnModelService.artifact()
+        version = artifact["version"]
+    except (ModeloNoDisponible, OSError, ValueError):
+        checks["model"] = "error"
+    ready = all(value == "ok" for value in checks.values())
+    return Response(
+        {"status": "ready" if ready else "not_ready", "checks": checks, "model_version": version},
+        status=200 if ready else 503,
+    )
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
 def api_root(request):
     return Response(
         {
             "nombre": "API de prediccion de abandono de clientes",
-            "version": "1.0",
+            "version": "1.1",
             "autenticacion": request.build_absolute_uri(reverse("usuarios:login")),
+            "integracion": request.build_absolute_uri(reverse("integraciones:index")),
+            "esquema_datos": request.build_absolute_uri(reverse("integraciones:schema")),
+            "plantilla_csv": request.build_absolute_uri(reverse("integraciones:csv-template")),
             "salud": request.build_absolute_uri(reverse("health")),
+            "readiness": request.build_absolute_uri(reverse("readiness")),
         }
     )

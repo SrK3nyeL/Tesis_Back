@@ -1,7 +1,8 @@
 {% extends "dashboard/base.html" %}
 {% block title %}Nueva prediccion | Churn Intelligence{% endblock %}
 {% block content %}
-<header><div><p class="eyebrow">Inferencia individual</p><h1>Nueva prediccion</h1><p class="muted">Selecciona un cliente registrado o completa manualmente sus variables de servicio.</p></div><a class="secondary-button" href="{% url 'dashboard:resultados' %}">Ver historial</a></header>
+<header><div><p class="eyebrow">Inferencia individual</p><h1>Nueva prediccion</h1><p class="muted">Selecciona un cliente registrado o completa manualmente sus variables de servicio.</p></div><div class="header-actions"><a class="secondary-button" href="{% url 'dashboard:guia-datos' %}#campos">Consultar campos</a><a class="secondary-button" href="{% url 'dashboard:resultados' %}">Ver historial</a></div></header>
+<div class="info-callout prediction-note"><b>Antes de comenzar:</b> los valores del formulario siguen el contrato Telco usado para entrenar el modelo. No incluyas nombres, documentos, teléfonos ni credenciales.</div>
 <form method="post" class="panel form-panel" id="predictionForm" novalidate>
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="form-alert">{{ form.non_field_errors }}</div>{% endif %}
@@ -13,13 +14,13 @@
     </div>
   </section>
   <div id="manualFields">
-    <section class="form-section"><div class="section-heading"><div><span class="step">2</span><h2>Perfil del cliente</h2></div></div><div class="form-grid three">
+    <section class="form-section"><div class="section-heading"><div><span class="step">2</span><h2>Perfil del cliente</h2></div><p>Características generales y tiempo de permanencia.</p></div><div class="form-grid three">
       {% for field in form %}{% if field.name in 'gender,SeniorCitizen,Partner,Dependents,tenure' %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
     </div></section>
-    <section class="form-section"><div class="section-heading"><div><span class="step">3</span><h2>Servicios contratados</h2></div></div><div class="form-grid three">
+    <section class="form-section"><div class="section-heading"><div><span class="step">3</span><h2>Servicios contratados</h2></div><p>Usa “Sin internet” o “Sin teléfono” cuando corresponda.</p></div><div class="form-grid three">
       {% for field in form %}{% if field.name in 'PhoneService,MultipleLines,InternetService,OnlineSecurity,OnlineBackup,DeviceProtection,TechSupport,StreamingTV,StreamingMovies' %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
     </div></section>
-    <section class="form-section"><div class="section-heading"><div><span class="step">4</span><h2>Contrato y facturacion</h2></div></div><div class="form-grid three">
+    <section class="form-section"><div class="section-heading"><div><span class="step">4</span><h2>Contrato y facturacion</h2></div><p>Montos en la misma moneda y sin símbolos.</p></div><div class="form-grid three">
       {% for field in form %}{% if field.name in 'Contract,PaperlessBilling,PaymentMethod,MonthlyCharges,TotalCharges' %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
     </div></section>
   </div>

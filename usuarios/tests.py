@@ -32,3 +32,12 @@ class AutenticacionTests(APITestCase):
     def test_endpoint_protegido_requiere_autenticacion(self):
         """CP-11: los recursos protegidos no aceptan solicitudes anonimas."""
         self.assertEqual(self.client.get("/api/v1/clientes/").status_code, 401)
+
+    def test_rol_administrador_personalizado_administra_api_sin_is_staff(self):
+        admin = Usuario.objects.create_user(
+            username="adminrol", email="adminrol@example.com", password="ClaveAdmin123!",
+            rol=Usuario.Rol.ADMINISTRADOR,
+        )
+        self.client.force_authenticate(admin)
+        response = self.client.get("/api/v1/auth/usuarios/")
+        self.assertEqual(response.status_code, 200)

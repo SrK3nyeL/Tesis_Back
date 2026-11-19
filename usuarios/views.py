@@ -2,16 +2,20 @@ from django.contrib.auth import authenticate
 from rest_framework import generics, status, viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Usuario
+from .permissions import EsAdministrador
 from .serializers import LoginSerializer, UsuarioCreateSerializer, UsuarioSerializer
 
 
 class LoginView(generics.GenericAPIView):
     serializer_class = LoginSerializer
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -44,7 +48,7 @@ class PerfilView(generics.RetrieveUpdateAPIView):
 
 class UsuarioViewSet(viewsets.ModelViewSet):
     queryset = Usuario.objects.all()
-    permission_classes = [IsAdminUser]
+    permission_classes = [EsAdministrador]
 
     def get_queryset(self):
         queryset = super().get_queryset()

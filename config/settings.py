@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -13,8 +14,11 @@ def env_bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).lower() in {"1", "true", "yes", "si"}
 
 
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "solo-desarrollo-cambiar-en-produccion")
+DEVELOPMENT_SECRET_KEY = "solo-desarrollo-cambiar-en-produccion"
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", DEVELOPMENT_SECRET_KEY)
 DEBUG = env_bool("DJANGO_DEBUG", True)
+if not DEBUG and SECRET_KEY == DEVELOPMENT_SECRET_KEY:
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY es obligatoria cuando DJANGO_DEBUG=False.")
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
@@ -37,6 +41,7 @@ INSTALLED_APPS = [
     "usuarios",
     "clientes",
     "predicciones",
+    "integraciones",
     "dashboard",
 ]
 
@@ -93,6 +98,12 @@ else:
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
             "NAME": BASE_DIR / os.getenv("SQLITE_NAME", "db.sqlite3"),
+            "OPTIONS": {
+                # SQLite es suficiente para el prototipo, pero solo permite un escritor
+                # simultaneo. IMMEDIATE hace que respete el timeout antes de fallar.
+                "timeout": float(os.getenv("SQLITE_TIMEOUT", "20")),
+                "transaction_mode": "IMMEDIATE",
+            },
         }
     }
 
@@ -150,6 +161,7 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
+        "integraciones.authentication.ApiKeyAuthentication",
         "rest_framework.authentication.TokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
@@ -157,6 +169,11 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.getenv("THROTTLE_LOGIN_RATE", "10/min"),
+        "integration": os.getenv("THROTTLE_INTEGRATION_RATE", "120/min"),
+        "integration_batch": os.getenv("THROTTLE_BATCH_RATE", "10/min"),
+    },
 }
 
 CORS_ALLOWED_ORIGINS = [
@@ -172,7 +189,42 @@ if not CHURN_MODEL_PATH.is_absolute():
 CHURN_LOW_RISK_MAX = float(os.getenv("CHURN_LOW_RISK_MAX", "0.30"))
 CHURN_HIGH_RISK_MIN = float(os.getenv("CHURN_HIGH_RISK_MIN", "0.70"))
 CHURN_MAX_BATCH_ROWS = int(os.getenv("CHURN_MAX_BATCH_ROWS", "5000"))
+CHURN_MAX_UPLOAD_BYTES = int(os.getenv("CHURN_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", False)
 CSRF_COOKIE_SECURE = env_bool("CSRF_COOKIE_SECURE", False)
+SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", False)
+SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0"))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", False)
+SECURE_HSTS_PRELOAD = env_bool("SECURE_HSTS_PRELOAD", False)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {
+            "format": "{asctime} {levelname} {name} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "standard"},
+    },
+    "loggers": {
+        "django": {"handlers": ["console"], "level": os.getenv("DJANGO_LOG_LEVEL", "INFO")},
+        "integraciones": {"handlers": ["console"], "level": os.getenv("API_LOG_LEVEL", "INFO"), "propagate": False},
+    },
+}

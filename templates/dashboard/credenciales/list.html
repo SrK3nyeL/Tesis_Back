@@ -1,0 +1,14 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Credenciales API | Churn Intelligence{% endblock %}
+{% block content %}
+<header><div><p class="eyebrow">Seguridad de integraciones</p><h1>Credenciales API</h1><p class="muted">Claves independientes, expirables y revocables para CRM, ERP y otros sistemas.</p></div><a class="primary-button" href="{% url 'dashboard:credencial-nueva' %}">Nueva credencial</a></header>
+
+{% if nueva_credencial %}<section class="secret-reveal" aria-live="polite"><div><p class="eyebrow">Se muestra una sola vez</p><h2>{{ nueva_credencial.nombre }}</h2><p>Copia la clave ahora. El sistema solo conserva su hash y no podrá recuperarla después.</p></div><div class="secret-code"><code id="newApiKey">{{ nueva_credencial.clave }}</code><button type="button" data-copy-target="newApiKey">Copiar clave</button></div></section>{% endif %}
+
+<div class="info-callout"><b>Uso recomendado:</b> crea una credencial por sistema, asigna únicamente los alcances necesarios y revócala cuando deje de utilizarse.</div>
+
+<section class="panel table-panel"><div class="panel-title"><div><p class="eyebrow">Inventario</p><h2>Claves emitidas</h2></div><a href="{% url 'dashboard:guia-datos' %}#api">Ver documentación</a></div><div class="table-wrap"><table><thead><tr><th>Integración</th><th>Responsable</th><th>Prefijo</th><th>Alcances</th><th>Expiración</th><th>Último uso</th><th>Estado</th><th></th></tr></thead><tbody>
+{% for item in credenciales %}<tr><td><b>{{ item.nombre }}</b><small class="block">Creada {{ item.creado_en|date:"d/m/Y H:i" }}</small></td><td>{{ item.usuario.username }}</td><td><code>ci_{{ item.prefijo }}…</code></td><td>{% for scope in item.alcances %}<span class="type-tag">{{ scope }}</span> {% endfor %}</td><td>{{ item.expira_en|date:"d/m/Y H:i"|default:"Sin fecha" }}</td><td>{{ item.ultimo_uso_en|date:"d/m/Y H:i"|default:"Nunca" }}</td><td>{% if item.activa and not item.expirada %}<span class="state-badge completado">Activa</span>{% elif item.expirada %}<span class="state-badge completado_errores">Expirada</span>{% else %}<span class="state-badge fallido">Revocada</span>{% endif %}</td><td>{% if item.activa %}<form method="post" action="{% url 'dashboard:credencial-revocar' item.pk %}" onsubmit="return confirm('¿Revocar esta credencial?');">{% csrf_token %}<button class="danger-link" type="submit">Revocar</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="8" class="empty">No existen credenciales API. Crea una para conectar el primer sistema externo.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

@@ -18,7 +18,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
-from .views import api_root, health
+from .views import api_root, health, readiness
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -28,7 +28,9 @@ urlpatterns = [
     path("api/v1/auth/", include("usuarios.urls")),
     path("api/v1/clientes/", include("clientes.urls")),
     path("api/v1/predicciones/", include("predicciones.urls")),
+    path("api/v1/integracion/", include("integraciones.urls")),
     path("api/v1/dashboard/", include("dashboard.api_urls")),
     path("health/", health, name="health"),
+    path("ready/", readiness, name="readiness"),
     path("", include("dashboard.urls")),
 ]
