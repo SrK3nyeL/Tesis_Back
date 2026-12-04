@@ -1,0 +1,38 @@
+import django.db.models.deletion
+from django.conf import settings
+from django.db import migrations, models
+
+
+class Migration(migrations.Migration):
+
+    dependencies = [
+        ("integraciones", "0001_initial"),
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
+    ]
+
+    operations = [
+        migrations.CreateModel(
+            name="RegistroAuditoria",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("evento", models.CharField(db_index=True, max_length=60)),
+                ("resultado", models.CharField(choices=[("exitoso", "Exitoso"), ("rechazado", "Rechazado"), ("error", "Error")], db_index=True, max_length=12)),
+                ("credencial_prefijo", models.CharField(blank=True, max_length=16)),
+                ("request_id", models.CharField(blank=True, db_index=True, max_length=100)),
+                ("recurso", models.CharField(blank=True, max_length=60)),
+                ("recurso_id", models.CharField(blank=True, max_length=64)),
+                ("detalle", models.JSONField(blank=True, default=dict)),
+                ("creado_en", models.DateTimeField(auto_now_add=True, db_index=True)),
+                ("usuario", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="eventos_auditoria", to=settings.AUTH_USER_MODEL)),
+            ],
+            options={
+                "verbose_name": "registro de auditoria",
+                "verbose_name_plural": "registros de auditoria",
+                "ordering": ["-creado_en"],
+            },
+        ),
+        migrations.AddIndex(
+            model_name="registroauditoria",
+            index=models.Index(fields=["evento", "-creado_en"], name="integracion_evento_eb2373_idx"),
+        ),
+    ]

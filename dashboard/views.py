@@ -15,10 +15,14 @@ from django.views import View
 from django.views.generic import CreateView, DetailView, FormView, ListView, TemplateView, UpdateView
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from clientes.models import Cliente
-from integraciones.schema import CSV_COLUMNS, DATA_FIELDS, EXAMPLE_PAYLOAD
+from integraciones.schema import CSV_COLUMNS, DATA_FIELDS, EXAMPLE_PAYLOAD, csv_header_errors
 from integraciones.models import CredencialAPI
+from integraciones.audit import registrar_evento
+from integraciones.models import RegistroAuditoria
 from predicciones.models import LotePrediccion, Prediccion, VersionModelo
 from predicciones.services.model_service import ChurnModelService, ModeloNoDisponible
 from predicciones.services.prediction_service import guardar_prediccion, procesar_lote
@@ -73,6 +77,17 @@ def dashboard_data(user):
         .order_by("fecha")
     )[-14:]
     contracts = list(clients.values("contract").annotate(total=Count("id")).order_by("contract"))
+    contract_total = sum(item["total"] for item in contracts)
+    for item in contracts:
+        item["porcentaje"] = round(item["total"] * 100 / contract_total, 1) if contract_total else 0
+    trend_chart = [
+        {
+            "fecha": item["fecha"].isoformat(),
+            "total": item["total"],
+            "probabilidad_promedio": round(float(item["probabilidad_promedio"] or 0) * 100, 1),
+        }
+        for item in trend
+    ]
     model = VersionModelo.objects.filter(activo=True).first()
     return {
         "total_predicciones": total,
@@ -81,7 +96,7 @@ def dashboard_data(user):
         "tasa_abandono": round(churn_count * 100 / total, 1) if total else 0,
         "probabilidad_promedio": round((predictions.aggregate(value=Avg("probabilidad"))["value"] or 0) * 100, 1),
         "riesgo": risk,
-        "tendencia": trend,
+        "tendencia": trend_chart,
         "contratos": contracts,
         "modelo": model,
         "recientes": predictions.select_related("version_modelo").filter(
@@ -146,9 +161,14 @@ class CargaLoteView(LoginRequiredMixin, NavigationMixin, FormView):
         uploaded = form.cleaned_data["archivo"]
         try:
             reader = csv.DictReader(io.StringIO(uploaded.read().decode("utf-8-sig")))
-            missing = [column for column in CSV_COLUMNS if column not in (reader.fieldnames or [])]
-            if missing:
-                form.add_error("archivo", f"Faltan columnas requeridas: {', '.join(missing)}")
+            header_errors = csv_header_errors(reader.fieldnames)
+            if header_errors["missing"] or header_errors["unexpected"]:
+                details = []
+                if header_errors["missing"]:
+                    details.append(f"faltan: {', '.join(header_errors['missing'])}")
+                if header_errors["unexpected"]:
+                    details.append(f"no reconocidas: {', '.join(header_errors['unexpected'])}")
+                form.add_error("archivo", "Cabecera CSV invalida; " + "; ".join(details))
                 return self.form_invalid(form)
             rows = list(reader)
         except UnicodeDecodeError:
@@ -351,6 +371,11 @@ class CredencialAPICreateView(AdministradorRequiredMixin, NavigationMixin, FormV
             "nombre": credential.nombre,
             "clave": raw_key,
         }
+        registrar_evento(
+            evento="apikey.creada", resultado=RegistroAuditoria.Resultado.EXITOSO,
+            request=self.request, recurso="credencial_api", recurso_id=credential.pk,
+            detalle={"prefijo": credential.prefijo, "alcances": credential.alcances},
+        )
         messages.success(self.request, "Credencial creada. Copia la clave antes de salir de la página.")
         return redirect("dashboard:credenciales")
 
@@ -360,6 +385,11 @@ class CredencialAPIRevokeView(AdministradorRequiredMixin, View):
         credential = get_object_or_404(CredencialAPI, pk=pk)
         credential.activa = False
         credential.save(update_fields=["activa"])
+        registrar_evento(
+            evento="apikey.revocada", resultado=RegistroAuditoria.Resultado.EXITOSO,
+            request=request, recurso="credencial_api", recurso_id=credential.pk,
+            detalle={"prefijo": credential.prefijo},
+        )
         messages.success(request, "Credencial API revocada.")
         return redirect("dashboard:credenciales")
 
@@ -408,6 +438,7 @@ class UsuarioToggleActiveView(AdministradorRequiredMixin, View):
 
 
 class DashboardAPIView(APIView):
+    @extend_schema(tags=["Dashboard"], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         data = dashboard_data(request.user)
         model = data.pop("modelo")

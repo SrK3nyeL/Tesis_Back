@@ -1,3 +1,7 @@
+from datetime import timedelta
+
+from django.test import override_settings
+from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 
@@ -41,3 +45,21 @@ class AutenticacionTests(APITestCase):
         self.client.force_authenticate(admin)
         response = self.client.get("/api/v1/auth/usuarios/")
         self.assertEqual(response.status_code, 200)
+
+    def test_nuevo_login_rota_token_anterior(self):
+        first = self.client.post("/api/v1/auth/login/", {"username": "analista", "password": "ClaveSegura123!"})
+        second = self.client.post("/api/v1/auth/login/", {"username": "analista", "password": "ClaveSegura123!"})
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertNotEqual(first.data["token"], second.data["token"])
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {first.data['token']}")
+        self.assertEqual(self.client.get("/api/v1/auth/perfil/").status_code, 401)
+
+    @override_settings(API_TOKEN_TTL_HOURS=1)
+    def test_token_humano_expira_y_se_revoca(self):
+        token = Token.objects.create(user=self.user)
+        Token.objects.filter(pk=token.pk).update(created=timezone.now() - timedelta(hours=2))
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        response = self.client.get("/api/v1/auth/perfil/")
+        self.assertEqual(response.status_code, 401)
+        self.assertFalse(Token.objects.filter(pk=token.pk).exists())

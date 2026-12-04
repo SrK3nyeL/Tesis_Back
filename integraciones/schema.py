@@ -70,6 +70,15 @@ DATA_FIELDS = [
 CSV_COLUMNS = [field["name"] for field in DATA_FIELDS]
 
 
+def csv_header_errors(fieldnames):
+    """Valida el contrato exacto para evitar columnas omitidas o ignoradas silenciosamente."""
+    names = [name.strip() for name in (fieldnames or []) if name and name.strip()]
+    return {
+        "missing": [column for column in CSV_COLUMNS if column not in names],
+        "unexpected": [column for column in names if column not in CSV_COLUMNS],
+    }
+
+
 def schema_document():
     return {
         "schema_version": "1.0",
@@ -81,6 +90,9 @@ def schema_document():
             "Los nombres de campos y valores categóricos distinguen mayúsculas y minúsculas.",
             "customerID es opcional, pero se recomienda para trazabilidad.",
             "Si tenure es mayor que cero, TotalCharges no puede ser cero cuando MonthlyCharges es positivo.",
+            "Si InternetService es No, los servicios dependientes deben usar No internet service.",
+            "Si PhoneService es No, MultipleLines debe usar No phone service.",
+            "Los CSV deben usar exactamente las columnas publicadas, sin columnas desconocidas.",
             "Para una predicción individual también puede enviarse únicamente cliente con el ID interno registrado.",
         ],
     }

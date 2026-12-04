@@ -1,8 +1,10 @@
+from unittest.mock import patch
+
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APITestCase
 
-from .models import Prediccion, VersionModelo
+from .models import LotePrediccion, Prediccion, VersionModelo
 from .services.model_service import ChurnModelService
 from .views import safe_csv_cell
 from usuarios.models import Usuario
@@ -38,6 +40,22 @@ class PrediccionAPITests(APITestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(Prediccion.objects.count(), 0)
 
+    def test_rechaza_combinaciones_semanticamente_incompatibles(self):
+        invalid = {
+            **self.payload,
+            "InternetService": "No",
+            "OnlineSecurity": "Yes",
+            "OnlineBackup": "No internet service",
+            "DeviceProtection": "No internet service",
+            "TechSupport": "No internet service",
+            "StreamingTV": "No internet service",
+            "StreamingMovies": "No internet service",
+        }
+        response = self.client.post("/api/v1/predicciones/individual/", invalid, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("OnlineSecurity", response.data["detalle"])
+        self.assertEqual(Prediccion.objects.count(), 0)
+
     def test_lote_procesa_validos_y_reporta_errores(self):
         response = self.client.post(
             "/api/v1/predicciones/lote/",
@@ -47,6 +65,17 @@ class PrediccionAPITests(APITestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["registros_exitosos"], 1)
         self.assertEqual(response.data["registros_fallidos"], 1)
+
+    @patch("predicciones.services.prediction_service.ChurnModelService.predecir", side_effect=RuntimeError("detalle privado"))
+    def test_lote_inesperado_finaliza_como_fallido(self, _mock):
+        response = self.client.post(
+            "/api/v1/predicciones/lote/", {"registros": [self.payload]}, format="json"
+        )
+        self.assertEqual(response.status_code, 503)
+        batch = LotePrediccion.objects.get()
+        self.assertEqual(batch.estado, LotePrediccion.Estado.FALLIDO)
+        self.assertIsNotNone(batch.finalizado_en)
+        self.assertNotIn("detalle privado", str(batch.errores))
 
     def test_consulta_filtro_exportacion_y_modelo(self):
         self.client.post("/api/v1/predicciones/individual/", self.payload, format="json")
@@ -90,3 +119,4 @@ class PrediccionAPITests(APITestCase):
         self.assertEqual(first.pk, second.pk)
         self.assertEqual(VersionModelo.objects.count(), 1)
         self.assertEqual(write_queries, [])
+

@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "rest_framework.authtoken",
+    "drf_spectacular",
     "usuarios",
     "clientes",
     "predicciones",
@@ -162,18 +163,44 @@ EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "integraciones.authentication.ApiKeyAuthentication",
-        "rest_framework.authentication.TokenAuthentication",
+        "usuarios.authentication.ExpiringTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_RATES": {
         "login": os.getenv("THROTTLE_LOGIN_RATE", "10/min"),
         "integration": os.getenv("THROTTLE_INTEGRATION_RATE", "120/min"),
         "integration_batch": os.getenv("THROTTLE_BATCH_RATE", "10/min"),
     },
+}
+
+API_TOKEN_TTL_HOURS = int(os.getenv("API_TOKEN_TTL_HOURS", "24"))
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Churn Intelligence API",
+    "DESCRIPTION": (
+        "API REST para validar datos de clientes, generar predicciones de abandono "
+        "individuales o por lotes y consultar resultados trazables."
+    ),
+    "VERSION": "1.2.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SCHEMA_PATH_PREFIX": r"/api/v1",
+    "ENUM_NAME_OVERRIDES": {
+        "YesNoEnum": ["Yes", "No"],
+        "InternetServiceOptionEnum": ["Yes", "No", "No internet service"],
+    },
+    "TAGS": [
+        {"name": "Autenticacion", "description": "Acceso de usuarios humanos."},
+        {"name": "Integracion", "description": "Contrato estable para CRM, ERP y sistemas ISP."},
+        {"name": "Predicciones", "description": "Inferencia, consulta, explicacion y exportacion."},
+        {"name": "Clientes", "description": "Gestion de clientes del prototipo."},
+        {"name": "Dashboard", "description": "Indicadores agregados para analistas."},
+    ],
 }
 
 CORS_ALLOWED_ORIGINS = [

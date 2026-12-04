@@ -21,12 +21,18 @@ class VersionModelo(models.Model):
 
     class Meta:
         ordering = ["-entrenado_en"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["activo"],
+                condition=models.Q(activo=True),
+                name="unique_active_model_version",
+            ),
+        ]
         verbose_name = "version del modelo"
         verbose_name_plural = "versiones del modelo"
 
     def save(self, *args, **kwargs):
-        # Evita ejecutar un UPDATE global cada vez que se sincronizan los mismos
-        # metadatos. Solo se desactivan otras versiones al activar esta version.
+        # Solo desactiva otras versiones cuando esta cambia realmente a activa.
         activating = self.activo and (
             self._state.adding
             or not type(self).objects.filter(pk=self.pk, activo=True).exists()

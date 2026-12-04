@@ -1,6 +1,6 @@
 # Matriz de trazabilidad de pruebas CP-00 a CP-18
 
-La matriz vincula los casos definidos en la tesis con pruebas automatizadas y evidencias reproducibles. Las fichas de ejecución completas están en [`REGISTRO_EJECUCION_CP00_CP18.md`](REGISTRO_EJECUCION_CP00_CP18.md).
+La matriz vincula los casos definidos en la tesis con pruebas automatizadas y evidencias reproducibles. Las fichas de ejecución completas están en [`REGISTRO_EJECUCION_CP00_CP18.md`](REGISTRO_EJECUCION_CP00_CP18.md) y las capturas verificables de cada caso en [`evidencias/pruebas/INDICE.md`](evidencias/pruebas/INDICE.md).
 
 | Código y nombre | Tipo | Precondición y datos | Resultado esperado | Trazabilidad | Evidencia automatizada | Estado |
 |---|---|---|---|---|---|---|
@@ -29,3 +29,7 @@ La matriz vincula los casos definidos en la tesis con pruebas automatizadas y ev
 La selección se realiza en entrenamiento mediante validación cruzada estratificada de cinco pliegues. El ajuste de hiperparámetros y del umbral usa probabilidades *out-of-fold*. La prueba independiente del 20 % se consulta una sola vez al final y se registra con intervalos bootstrap al 95 %. Esto evita seleccionar el modelo mirando el conjunto de prueba.
 
 CP-14 es una regresión de rendimiento local, no una prueba formal de capacidad. Para producción debe complementarse con concurrencia, p50/p95/p99, hardware y tasa de errores.
+
+## Control de calidad transversal
+
+Además de los 19 casos trazables, la suite valida rotación y caducidad de tokens, auditoría sin datos sensibles, coherencia entre servicios contratados, rechazo de columnas CSV desconocidas y transición segura de lotes ante fallos inesperados. La ejecución del 02/12/2026 aprobó 65/65 pruebas con 82.9 % de cobertura; el flujo de CI exige al menos 80 % y repite la suite sobre PostgreSQL.

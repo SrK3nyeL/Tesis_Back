@@ -3,12 +3,13 @@ import io
 from datetime import timedelta
 
 from django.utils import timezone
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 
 from predicciones.models import LotePrediccion, Prediccion
 from usuarios.models import Usuario
 
-from .models import CredencialAPI
+from .models import CredencialAPI, RegistroAuditoria
 from .schema import CSV_COLUMNS, EXAMPLE_PAYLOAD
 
 
@@ -32,6 +33,32 @@ class IntegrationAPITests(APITestCase):
         rows = list(csv.DictReader(io.StringIO(template.content.decode("utf-8-sig"))))
         self.assertEqual(list(rows[0]), CSV_COLUMNS)
         self.assertEqual(rows[0]["customerID"], EXAMPLE_PAYLOAD["customerID"])
+
+    def test_openapi_swagger_y_redoc_estan_disponibles(self):
+        api_root = self.client.get("/api/v1/")
+        schema = self.client.get("/api/schema/")
+        swagger = self.client.get("/api/docs/")
+        redoc = self.client.get("/api/redoc/")
+        self.assertEqual(api_root.status_code, 200)
+        self.assertEqual(api_root.data["version"], "1.2.0")
+        self.assertTrue(api_root.data["swagger"].endswith("/api/docs/"))
+        self.assertEqual(schema.status_code, 200)
+        self.assertIn("application/vnd.oai.openapi", schema["Content-Type"])
+        self.assertContains(swagger, 'id="swagger-ui"')
+        self.assertContains(redoc, "redoc")
+
+    def test_csv_rechaza_columnas_no_documentadas(self):
+        self.client.force_authenticate(self.user)
+        stream = io.StringIO()
+        writer = csv.DictWriter(stream, fieldnames=CSV_COLUMNS + ["campo_secreto"])
+        writer.writeheader()
+        writer.writerow({**EXAMPLE_PAYLOAD, "campo_secreto": "no debe ignorarse"})
+        uploaded = SimpleUploadedFile("clientes.csv", stream.getvalue().encode("utf-8"), "text/csv")
+        response = self.client.post(
+            "/api/v1/integracion/predicciones/lote/", {"archivo": uploaded}, format="multipart"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["unexpected_columns"], ["campo_secreto"])
 
     def test_operaciones_externas_requieren_token(self):
         for path in (
@@ -81,6 +108,10 @@ class IntegrationAPITests(APITestCase):
         self.assertIn("plan_accion", response.data["result"])
         self.assertTrue(response.data["result"]["plan_accion"]["acciones"])
         self.assertEqual(Prediccion.objects.get().referencia_cliente, "EXT-0001")
+        audit = RegistroAuditoria.objects.get(evento="prediccion.creada")
+        self.assertEqual(audit.request_id, "ERP-0001")
+        self.assertNotIn("MonthlyCharges", str(audit.detalle))
+        self.assertNotIn("token", str(audit.detalle).lower())
 
     def test_request_id_hace_prediccion_idempotente_y_detecta_conflicto(self):
         self.client.force_authenticate(self.user)

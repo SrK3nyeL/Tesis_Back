@@ -31,3 +31,7 @@ class UsuarioCreateSerializer(serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     username = serializers.CharField()
     password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+
+class EmptySerializer(serializers.Serializer):
+    """Contrato explicito para operaciones sin cuerpo de entrada o salida."""

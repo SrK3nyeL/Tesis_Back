@@ -12,15 +12,19 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from predicciones.models import LotePrediccion, Prediccion
 from predicciones.serializers import LotePrediccionSerializer, PrediccionEntradaSerializer, PrediccionSerializer
 from predicciones.services.model_service import ModeloNoDisponible
 from predicciones.services.prediction_service import guardar_prediccion, procesar_lote
 
-from .schema import CSV_COLUMNS, DATA_FIELDS, EXAMPLE_PAYLOAD, schema_document
+from .schema import CSV_COLUMNS, DATA_FIELDS, EXAMPLE_PAYLOAD, csv_header_errors, schema_document
 from .permissions import TieneAlcanceIntegracion
 from .request_id import get_request_id, payload_hash
+from .audit import registrar_evento
+from .models import RegistroAuditoria
 
 API_VERSION = "1.0"
 logger = logging.getLogger("integraciones")
@@ -37,6 +41,7 @@ def _integration_response(payload, request_id, *, status_code=200):
 class IntegrationIndexView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(tags=["Integracion"], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         absolute = lambda name: request.build_absolute_uri(reverse(name))
         return Response({
@@ -63,6 +68,7 @@ class IntegrationIndexView(APIView):
 class DataSchemaView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(tags=["Integracion"], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         document = schema_document()
         document["field_count"] = len(DATA_FIELDS)
@@ -74,6 +80,7 @@ class DataSchemaView(APIView):
 class CsvTemplateView(APIView):
     permission_classes = [AllowAny]
 
+    @extend_schema(tags=["Integracion"], responses={(200, "text/csv"): OpenApiTypes.BINARY})
     def get(self, request):
         response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = 'attachment; filename="plantilla_clientes_churn.csv"'
@@ -90,11 +97,16 @@ class ValidatePayloadView(APIView):
     throttle_scope = "integration"
     required_scope = "validate"
 
+    @extend_schema(tags=["Integracion"], request=PrediccionEntradaSerializer, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         request_id = get_request_id(request)
         serializer = PrediccionEntradaSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         normalized = PrediccionEntradaSerializer.model_payload(serializer.validated_data)
+        registrar_evento(
+            evento="integracion.validada", resultado=RegistroAuditoria.Resultado.EXITOSO,
+            request=request, request_id=request_id, recurso="contrato_datos",
+        )
         return _integration_response({
             "request_id": request_id,
             "valid": True,
@@ -109,6 +121,7 @@ class ExternalPredictionView(APIView):
     throttle_scope = "integration"
     required_scope = "predict"
 
+    @extend_schema(tags=["Integracion"], request=PrediccionEntradaSerializer, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         request_id = get_request_id(request)
         serializer = PrediccionEntradaSerializer(data=request.data, context={"request": request})
@@ -122,12 +135,20 @@ class ExternalPredictionView(APIView):
         existing = Prediccion.objects.filter(creado_por=request.user, request_id=request_id).first()
         if existing:
             if existing.request_hash != fingerprint:
+                registrar_evento(
+                    evento="prediccion.conflicto", resultado=RegistroAuditoria.Resultado.RECHAZADO,
+                    request=request, request_id=request_id, recurso="prediccion", recurso_id=existing.pk,
+                )
                 return _integration_response({
                     "request_id": request_id,
                     "status": "conflict",
                     "detail": "X-Request-ID ya fue utilizado con datos diferentes.",
                 }, request_id, status_code=status.HTTP_409_CONFLICT)
             logger.info("prediction_replayed request_id=%s user_id=%s", request_id, request.user.pk)
+            registrar_evento(
+                evento="prediccion.repetida", resultado=RegistroAuditoria.Resultado.EXITOSO,
+                request=request, request_id=request_id, recurso="prediccion", recurso_id=existing.pk,
+            )
             return _integration_response({
                 "request_id": request_id,
                 "status": "processed",
@@ -159,6 +180,11 @@ class ExternalPredictionView(APIView):
                 "detail": str(exc),
             }, request_id, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
         logger.info("prediction_created request_id=%s user_id=%s prediction_id=%s", request_id, request.user.pk, prediction.pk)
+        registrar_evento(
+            evento="prediccion.creada", resultado=RegistroAuditoria.Resultado.EXITOSO,
+            request=request, request_id=request_id, recurso="prediccion", recurso_id=prediction.pk,
+            detalle={"version_modelo": prediction.version_modelo.version},
+        )
         return _integration_response({
             "request_id": request_id,
             "status": "processed",
@@ -174,6 +200,7 @@ class ExternalBatchView(APIView):
     throttle_scope = "integration_batch"
     required_scope = "batch"
 
+    @extend_schema(tags=["Integracion"], request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         request_id = get_request_id(request)
         uploaded = request.FILES.get("archivo")
@@ -184,9 +211,14 @@ class ExternalBatchView(APIView):
                 return _integration_response({"request_id": request_id, "detail": "El archivo supera el tamaño máximo permitido."}, request_id, status_code=400)
             try:
                 reader = csv.DictReader(io.StringIO(uploaded.read().decode("utf-8-sig")))
-                missing = [column for column in CSV_COLUMNS if column not in (reader.fieldnames or [])]
-                if missing:
-                    return _integration_response({"request_id": request_id, "detail": "Faltan columnas requeridas.", "missing_columns": missing}, request_id, status_code=400)
+                header_errors = csv_header_errors(reader.fieldnames)
+                if header_errors["missing"] or header_errors["unexpected"]:
+                    return _integration_response({
+                        "request_id": request_id,
+                        "detail": "La cabecera no coincide con el contrato CSV.",
+                        "missing_columns": header_errors["missing"],
+                        "unexpected_columns": header_errors["unexpected"],
+                    }, request_id, status_code=400)
                 rows = list(reader)
             except UnicodeDecodeError:
                 return _integration_response({"request_id": request_id, "detail": "El CSV debe usar UTF-8."}, request_id, status_code=400)
@@ -203,12 +235,20 @@ class ExternalBatchView(APIView):
         existing = LotePrediccion.objects.filter(creado_por=request.user, request_id=request_id).first()
         if existing:
             if existing.request_hash != fingerprint:
+                registrar_evento(
+                    evento="lote.conflicto", resultado=RegistroAuditoria.Resultado.RECHAZADO,
+                    request=request, request_id=request_id, recurso="lote", recurso_id=existing.pk,
+                )
                 return _integration_response({
                     "request_id": request_id,
                     "status": "conflict",
                     "detail": "X-Request-ID ya fue utilizado con un lote diferente.",
                 }, request_id, status_code=status.HTTP_409_CONFLICT)
             logger.info("batch_replayed request_id=%s user_id=%s", request_id, request.user.pk)
+            registrar_evento(
+                evento="lote.repetido", resultado=RegistroAuditoria.Resultado.EXITOSO,
+                request=request, request_id=request_id, recurso="lote", recurso_id=existing.pk,
+            )
             return _integration_response({
                 "request_id": request_id,
                 "status": "processed",
@@ -237,6 +277,13 @@ class ExternalBatchView(APIView):
             raise
         response_status = 201 if batch.estado != LotePrediccion.Estado.FALLIDO else 503
         logger.info("batch_created request_id=%s user_id=%s batch_id=%s status=%s", request_id, request.user.pk, batch.pk, batch.estado)
+        registrar_evento(
+            evento="lote.procesado",
+            resultado=(RegistroAuditoria.Resultado.EXITOSO if response_status == 201 else RegistroAuditoria.Resultado.ERROR),
+            request=request, request_id=request_id, recurso="lote", recurso_id=batch.pk,
+            detalle={"estado": batch.estado, "total": batch.total_registros,
+                     "exitosos": batch.registros_exitosos, "fallidos": batch.registros_fallidos},
+        )
         return _integration_response({
             "request_id": request_id,
             "status": "processed" if response_status == 201 else "unavailable",

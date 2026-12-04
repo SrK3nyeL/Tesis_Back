@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from clientes.models import Cliente
 from usuarios.permissions import puede_ver_global
+from ml.validation import validate_telco_consistency
 from .models import LotePrediccion, Prediccion, VersionModelo
 
 YES_NO = ("Yes", "No")
@@ -53,6 +54,9 @@ class PrediccionEntradaSerializer(serializers.Serializer):
             raise serializers.ValidationError({"campos_faltantes": missing})
         if attrs["tenure"] > 0 and attrs["TotalCharges"] == 0 and attrs["MonthlyCharges"] > 0:
             raise serializers.ValidationError({"TotalCharges": "No puede ser cero cuando tenure es mayor que cero."})
+        consistency_errors = validate_telco_consistency(attrs)
+        if consistency_errors:
+            raise serializers.ValidationError(consistency_errors)
         return attrs
 
     @classmethod

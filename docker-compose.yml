@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-churn}
+      POSTGRES_USER: ${DB_USER:-churn}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-churn_local_change_me}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-churn} -d ${DB_NAME:-churn}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - churn_pgdata:/var/lib/postgresql/data
+
+  web:
+    build: .
+    command: >-
+      sh -c "python manage.py migrate &&
+             gunicorn config.wsgi:application --bind 0.0.0.0:8000
+             --workers 3 --timeout 120 --access-logfile -"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-replace-this-local-compose-key-with-50-random-characters}
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DB_ENGINE: postgresql
+      DB_NAME: ${DB_NAME:-churn}
+      DB_USER: ${DB_USER:-churn}
+      DB_PASSWORD: ${DB_PASSWORD:-churn_local_change_me}
+      DB_HOST: db
+      DB_PORT: "5432"
+      SESSION_COOKIE_SECURE: "False"
+      CSRF_COOKIE_SECURE: "False"
+      SECURE_SSL_REDIRECT: "False"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+volumes:
+  churn_pgdata:

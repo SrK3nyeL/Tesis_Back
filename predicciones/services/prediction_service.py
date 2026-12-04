@@ -1,9 +1,13 @@
+import logging
+
 from django.utils import timezone
 
 from predicciones.models import LotePrediccion, Prediccion
 from predicciones.serializers import PrediccionEntradaSerializer
 
 from .model_service import ChurnModelService, ModeloNoDisponible
+
+logger = logging.getLogger(__name__)
 
 
 def guardar_prediccion(*, user, validated_data, lote=None, version=None, request_id="", request_hash=""):
@@ -60,6 +64,14 @@ def procesar_lote(*, user, rows, file_name, first_row=1, request_id="", request_
     except ModeloNoDisponible as exc:
         batch.estado = LotePrediccion.Estado.FALLIDO
         batch.errores = [{"detalle": str(exc)}]
+    except Exception:
+        # El lote no debe quedar indefinidamente en estado "procesando" si una
+        # dependencia falla. El detalle tecnico se conserva solo en el log.
+        logger.exception("Fallo inesperado procesando lote id=%s", batch.pk)
+        batch.estado = LotePrediccion.Estado.FALLIDO
+        batch.registros_exitosos = successful
+        batch.registros_fallidos = len(rows) - successful
+        batch.errores = [{"detalle": "Ocurrio un error interno durante el procesamiento."}]
     finally:
         batch.finalizado_en = timezone.now()
         batch.save()

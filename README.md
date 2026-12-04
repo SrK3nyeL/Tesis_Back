@@ -25,7 +25,7 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-El dashboard queda en `http://127.0.0.1:8000/`, la API en `http://127.0.0.1:8000/api/v1/`, el administrador en `http://127.0.0.1:8000/admin/` y la prueba de salud en `http://127.0.0.1:8000/health/`.
+El dashboard queda en `http://127.0.0.1:8000/`, la API en `http://127.0.0.1:8000/api/v1/`, la documentación interactiva en `http://127.0.0.1:8000/api/docs/`, el administrador en `http://127.0.0.1:8000/admin/` y la prueba de salud en `http://127.0.0.1:8000/health/`.
 
 ## Interfaz web
 
@@ -57,7 +57,7 @@ Content-Type: application/json
 {"username":"analista","password":"su-clave"}
 ```
 
-Enviar luego `Authorization: Token <token>`. El cierre de sesion revoca el token mediante `POST /api/v1/auth/logout/`.
+Enviar luego `Authorization: Token <token>`. Cada inicio de sesión rota el token anterior, el token expira tras `API_TOKEN_TTL_HOURS` (24 horas por defecto) y el cierre de sesión lo revoca mediante `POST /api/v1/auth/logout/`.
 
 ## Endpoints principales
 
@@ -78,6 +78,9 @@ Enviar luego `Authorization: Token <token>`. El cierre de sesion revoca el token
 | POST | `/api/v1/integracion/validar/` | Validar sin guardar una predicción |
 | POST | `/api/v1/integracion/predicciones/` | Predicción para consumidores externos |
 | POST | `/api/v1/integracion/predicciones/lote/` | Lote JSON o CSV para consumidores externos |
+| GET | `/api/schema/` | Esquema OpenAPI descargable |
+| GET | `/api/docs/` | Documentación Swagger UI interactiva |
+| GET | `/api/redoc/` | Documentación ReDoc |
 
 Filtros disponibles en resultados: `?riesgo=alto`, `?abandono=true`, `?cliente=CODIGO` y `?lote=UUID`.
 
@@ -132,6 +135,8 @@ curl -X POST http://127.0.0.1:8000/api/v1/integracion/predicciones/ \
 
 Las operaciones devuelven `201` al crear, `400` si los datos no cumplen el contrato, `401` si falta autenticación y `503` si el modelo no está disponible. Los CSV se validan por extensión, tamaño, UTF-8, cabeceras y máximo de filas antes de procesarse. Los límites se configuran con `CHURN_MAX_BATCH_ROWS` y `CHURN_MAX_UPLOAD_BYTES`.
 
+Las operaciones sensibles se registran en una bitácora de auditoría sin almacenar cuerpos, contraseñas, tokens ni secretos: inicio/cierre de sesión, creación o revocación de credenciales, validaciones, predicciones y lotes. Un administrador puede inspeccionarla desde Django Admin.
+
 `/health/` comprueba que el proceso y la base de datos respondan. `/ready/` valida además que el artefacto del modelo esté cargable antes de aceptar tráfico de predicción.
 
 ## Entrenamiento y reproducibilidad
@@ -157,10 +162,19 @@ El modelo final es `Logistic Regression - Tuned Balanced`, con `C=0.3`, peso pos
 
 ```powershell
 python manage.py check
-python manage.py test --verbosity 2
+python manage.py makemigrations --check --dry-run
+python manage.py spectacular --file docs\openapi.yml --validate
+coverage run manage.py test --verbosity 2
+coverage report --fail-under=80
 ```
 
-La suite actual contiene **58 pruebas**. Cubre acceso protegido, roles, tokens y API keys, expiración y alcances, idempotencia, aislamiento entre analistas, clientes, predicción, recomendaciones de retención, lotes, exportación segura, readiness, modelo, dashboard y compatibilidad Colab/Django.
+La suite actual contiene **65 pruebas** y alcanza **82.9 % de cobertura** de líneas/ramas según la configuración del proyecto. Cubre acceso protegido, rotación y expiración de tokens, roles y API keys, auditoría, idempotencia, aislamiento entre analistas, validación semántica, cabeceras CSV, clientes, predicción, recomendaciones de retención, recuperación de fallos en lotes, exportación segura, readiness, modelo, dashboard y compatibilidad Colab/Django.
+
+La integración continua repite estas comprobaciones con SQLite y ejecuta la suite completa sobre PostgreSQL. Para levantar localmente el backend y PostgreSQL en contenedores:
+
+```powershell
+docker compose up --build
+```
 
 La trazabilidad completa de los casos CP-00 a CP-18 del documento se encuentra en
 [`docs/MATRIZ_PRUEBAS.md`](docs/MATRIZ_PRUEBAS.md).

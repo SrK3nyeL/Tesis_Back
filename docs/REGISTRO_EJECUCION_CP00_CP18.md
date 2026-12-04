@@ -1,5 +1,22 @@
 # Registro de ejecucion de pruebas CP-00 a CP-18
 
+## Actualización verificada - 02/12/2026
+
+Se ejecutaron **65 pruebas automatizadas: 65 aprobadas, 0 errores y 0 fallos**, con `manage.py check` sin incidencias, migraciones sincronizadas y esquema OpenAPI válido con 0 errores. La medición con `coverage.py` alcanzó **82.9 %**, superando el umbral de integración continua de 80 %. Las capturas individuales CP-00 a CP-18 y sus salidas se encuentran en [`evidencias/pruebas/INDICE.md`](evidencias/pruebas/INDICE.md).
+
+La versión incorpora rotación y expiración de tokens humanos, credenciales de integración expirables, auditoría sin cuerpos ni secretos, validación semántica de servicios Telco, contrato CSV estricto, recuperación segura de lotes, dashboard con tendencia y distribución de contratos, documentación OpenAPI, imagen Docker, PostgreSQL y CI sobre ambas bases de datos. El modelo aprobado continúa siendo `20261118T152452Z`, **Logistic Regression - Tuned Balanced**, con umbral OOF `0.51`, métricas de prueba independiente e integridad SHA-256 del artefacto expuestas para trazabilidad.
+
+| Campo | Registro |
+|---|---|
+| **Fecha de ejecución** | 02/12/2026 |
+| **Versión de código** | Backend Django REST v1.2 |
+| **Versión de modelo** | `20261118T152452Z` - Logistic Regression - Tuned Balanced |
+| **Entorno** | Windows; Python 3.14; Django; SQLite de prueba aislada; entorno virtual local |
+| **Resultado obtenido** | 65/65 pruebas aprobadas; cobertura 82.9 %; OpenAPI 0 errores; migraciones consistentes. |
+| **Evidencia** | Suite Django, reporte de cobertura, `docs/openapi.yml` y capturas CP-00 a CP-18. |
+| **Estado** | Aprobado |
+| **Observaciones** | PostgreSQL está cubierto por el segundo trabajo de CI y por el entorno reproducible de Docker Compose. |
+
 ## Actualización verificada - 18/11/2026
 
 La implementación definitiva se amplió y verificó con **55 pruebas automatizadas aprobadas**, `manage.py check` sin incidencias, `check --deploy` limpio con configuración de producción y migraciones aplicadas. El artefacto activo es `20261118T152452Z`, **Logistic Regression - Tuned Balanced**, con umbral OOF `0.51`. La versión web incorpora guía de 20 campos, carga individual/CSV y gestión administrativa de API keys. La integración agrega esquema JSON, plantilla, validación, predicción individual/lote, expiración, alcances, idempotencia y aislamiento por rol.

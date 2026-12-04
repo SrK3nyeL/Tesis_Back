@@ -31,6 +31,17 @@ class ClienteAPITests(APITestCase):
         response = self.client.post("/api/v1/clientes/", self.payload, format="json")
         self.assertEqual(response.status_code, 400)
 
+    def test_valida_coherencia_entre_servicios(self):
+        invalid = {**self.payload, "internet_service": "No", "online_security": "Yes"}
+        response = self.client.post("/api/v1/clientes/", invalid, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("online_security", response.data["detalle"])
+
+        invalid_phone = {**self.payload, "phone_service": False, "multiple_lines": "Yes"}
+        response = self.client.post("/api/v1/clientes/", invalid_phone, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("multiple_lines", response.data["detalle"])
+
     def test_analista_no_consulta_cliente_de_otro_usuario(self):
         other = Usuario.objects.create_user(username="other", email="other@example.com", password="pass")
         Cliente.objects.create(creado_por=other, **{

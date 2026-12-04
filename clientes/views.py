@@ -7,7 +7,9 @@ from usuarios.permissions import puede_ver_global
 
 
 class ClienteViewSet(viewsets.ModelViewSet):
+    queryset = Cliente.objects.all()
     serializer_class = ClienteSerializer
+    lookup_value_converter = "int"
 
     def get_queryset(self):
         queryset = Cliente.objects.select_related("creado_por").all()

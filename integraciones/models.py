@@ -55,3 +55,34 @@ class CredencialAPI(models.Model):
 
     def __str__(self):
         return f"{self.nombre} ({self.prefijo})"
+
+
+class RegistroAuditoria(models.Model):
+    """Bitacora sin cuerpos ni secretos para reconstruir operaciones sensibles."""
+
+    class Resultado(models.TextChoices):
+        EXITOSO = "exitoso", "Exitoso"
+        RECHAZADO = "rechazado", "Rechazado"
+        ERROR = "error", "Error"
+
+    evento = models.CharField(max_length=60, db_index=True)
+    resultado = models.CharField(max_length=12, choices=Resultado.choices, db_index=True)
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="eventos_auditoria",
+    )
+    credencial_prefijo = models.CharField(max_length=16, blank=True)
+    request_id = models.CharField(max_length=100, blank=True, db_index=True)
+    recurso = models.CharField(max_length=60, blank=True)
+    recurso_id = models.CharField(max_length=64, blank=True)
+    detalle = models.JSONField(default=dict, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-creado_en"]
+        indexes = [models.Index(fields=["evento", "-creado_en"])]
+        verbose_name = "registro de auditoria"
+        verbose_name_plural = "registros de auditoria"
+
+    def __str__(self):
+        return f"{self.evento}: {self.resultado}"

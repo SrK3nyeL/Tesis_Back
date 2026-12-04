@@ -1,0 +1,1815 @@
+openapi: 3.0.3
+info:
+  title: Churn Intelligence API
+  version: 1.2.0
+  description: API REST para validar datos de clientes, generar predicciones de abandono
+    individuales o por lotes y consultar resultados trazables.
+paths:
+  /api/v1/:
+    get:
+      operationId: root_retrieve
+      tags:
+      - Estado
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/auth/login/:
+    post:
+      operationId: auth_login_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Login'
+          description: ''
+  /api/v1/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      tags:
+      - auth
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/perfil/:
+    get:
+      operationId: auth_perfil_retrieve
+      tags:
+      - auth
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+    put:
+      operationId: auth_perfil_update
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+    patch:
+      operationId: auth_perfil_partial_update
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+  /api/v1/auth/usuarios/:
+    get:
+      operationId: auth_usuarios_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - auth
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsuarioList'
+          description: ''
+    post:
+      operationId: auth_usuarios_create
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UsuarioCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UsuarioCreateRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioCreate'
+          description: ''
+  /api/v1/auth/usuarios/{id}/:
+    get:
+      operationId: auth_usuarios_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este usuario.
+        required: true
+      tags:
+      - auth
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+    put:
+      operationId: auth_usuarios_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este usuario.
+        required: true
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+    patch:
+      operationId: auth_usuarios_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este usuario.
+        required: true
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedUsuarioRequest'
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+    delete:
+      operationId: auth_usuarios_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este usuario.
+        required: true
+      tags:
+      - auth
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/usuarios/{id}/activar/:
+    post:
+      operationId: auth_usuarios_activar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este usuario.
+        required: true
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+  /api/v1/auth/usuarios/{id}/desactivar/:
+    post:
+      operationId: auth_usuarios_desactivar_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este usuario.
+        required: true
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UsuarioRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usuario'
+          description: ''
+  /api/v1/clientes/:
+    get:
+      operationId: clientes_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - clientes
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedClienteList'
+          description: ''
+    post:
+      operationId: clientes_create
+      tags:
+      - clientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClienteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ClienteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ClienteRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cliente'
+          description: ''
+  /api/v1/clientes/{id}/:
+    get:
+      operationId: clientes_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este cliente.
+        required: true
+      tags:
+      - clientes
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cliente'
+          description: ''
+    put:
+      operationId: clientes_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este cliente.
+        required: true
+      tags:
+      - clientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClienteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ClienteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ClienteRequest'
+        required: true
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cliente'
+          description: ''
+    patch:
+      operationId: clientes_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este cliente.
+        required: true
+      tags:
+      - clientes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedClienteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedClienteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedClienteRequest'
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cliente'
+          description: ''
+    delete:
+      operationId: clientes_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este cliente.
+        required: true
+      tags:
+      - clientes
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/dashboard/resumen/:
+    get:
+      operationId: dashboard_resumen_retrieve
+      tags:
+      - Dashboard
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/integracion/:
+    get:
+      operationId: integracion_retrieve
+      tags:
+      - Integracion
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/integracion/esquema/:
+    get:
+      operationId: integracion_esquema_retrieve
+      tags:
+      - Integracion
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/integracion/plantilla.csv:
+    get:
+      operationId: integracion_plantilla.csv_retrieve
+      tags:
+      - Integracion
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+          description: ''
+  /api/v1/integracion/predicciones/:
+    post:
+      operationId: integracion_predicciones_create
+      tags:
+      - Integracion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrediccionEntradaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrediccionEntradaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrediccionEntradaRequest'
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/integracion/predicciones/lote/:
+    post:
+      operationId: integracion_predicciones_lote_create
+      tags:
+      - Integracion
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/integracion/validar/:
+    post:
+      operationId: integracion_validar_create
+      tags:
+      - Integracion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrediccionEntradaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrediccionEntradaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrediccionEntradaRequest'
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v1/predicciones/individual/:
+    post:
+      operationId: predicciones_individual_create
+      tags:
+      - Predicciones
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrediccionEntradaRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PrediccionEntradaRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PrediccionEntradaRequest'
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prediccion'
+          description: ''
+  /api/v1/predicciones/lote/:
+    post:
+      operationId: predicciones_lote_create
+      tags:
+      - Predicciones
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: {}
+          application/json:
+            schema:
+              type: object
+              additionalProperties: {}
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LotePrediccion'
+          description: ''
+  /api/v1/predicciones/lotes/:
+    get:
+      operationId: predicciones_lotes_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - predicciones
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedLotePrediccionList'
+          description: ''
+  /api/v1/predicciones/modelo/activo/:
+    get:
+      operationId: predicciones_modelo_activo_retrieve
+      tags:
+      - Predicciones
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionModelo'
+          description: ''
+  /api/v1/predicciones/modelos/:
+    get:
+      operationId: predicciones_modelos_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - predicciones
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedVersionModeloList'
+          description: ''
+  /api/v1/predicciones/resultados/:
+    get:
+      operationId: predicciones_resultados_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      tags:
+      - predicciones
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPrediccionList'
+          description: ''
+  /api/v1/predicciones/resultados/{id}/:
+    get:
+      operationId: predicciones_resultados_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este prediccion.
+        required: true
+      tags:
+      - predicciones
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prediccion'
+          description: ''
+  /api/v1/predicciones/resultados/{id}/explicacion/:
+    get:
+      operationId: predicciones_resultados_explicacion_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: Un valor de entero único que identifique este prediccion.
+        required: true
+      tags:
+      - predicciones
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prediccion'
+          description: ''
+  /api/v1/predicciones/resultados/exportar/:
+    get:
+      operationId: predicciones_resultados_exportar_retrieve
+      tags:
+      - predicciones
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Prediccion'
+          description: ''
+  /health/:
+    get:
+      operationId: health_retrieve
+      description: Comprobacion liviana para despliegues y pruebas de humo.
+      tags:
+      - Estado
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /ready/:
+    get:
+      operationId: ready_retrieve
+      description: Comprueba dependencias necesarias para aceptar predicciones.
+      tags:
+      - Estado
+      security:
+      - ApiKeyAuth: []
+      - TokenAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+components:
+  schemas:
+    Cliente:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        creado_por_nombre:
+          type: string
+          readOnly: true
+        ultima_prediccion:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        customer_id:
+          type: string
+          title: Codigo de cliente
+          maxLength: 50
+        gender:
+          $ref: '#/components/schemas/ClienteGenderEnum'
+        senior_citizen:
+          type: boolean
+        partner:
+          type: boolean
+        dependents:
+          type: boolean
+        tenure:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          title: Meses de permanencia
+        phone_service:
+          type: boolean
+        multiple_lines:
+          type: string
+          maxLength: 20
+        internet_service:
+          type: string
+          maxLength: 20
+        online_security:
+          type: string
+          maxLength: 20
+        online_backup:
+          type: string
+          maxLength: 20
+        device_protection:
+          type: string
+          maxLength: 20
+        tech_support:
+          type: string
+          maxLength: 20
+        streaming_tv:
+          type: string
+          maxLength: 20
+        streaming_movies:
+          type: string
+          maxLength: 20
+        contract:
+          type: string
+          maxLength: 20
+        paperless_billing:
+          type: boolean
+        payment_method:
+          type: string
+          maxLength: 40
+        monthly_charges:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        total_charges:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        activo:
+          type: boolean
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+        actualizado_en:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - actualizado_en
+      - creado_en
+      - creado_por_nombre
+      - customer_id
+      - gender
+      - id
+      - monthly_charges
+      - payment_method
+      - total_charges
+      - ultima_prediccion
+    ClienteGenderEnum:
+      enum:
+      - Female
+      - Male
+      type: string
+      description: |-
+        * `Female` - Femenino
+        * `Male` - Masculino
+    ClienteRequest:
+      type: object
+      properties:
+        customer_id:
+          type: string
+          minLength: 1
+          title: Codigo de cliente
+          maxLength: 50
+        gender:
+          $ref: '#/components/schemas/ClienteGenderEnum'
+        senior_citizen:
+          type: boolean
+        partner:
+          type: boolean
+        dependents:
+          type: boolean
+        tenure:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          title: Meses de permanencia
+        phone_service:
+          type: boolean
+        multiple_lines:
+          type: string
+          minLength: 1
+          maxLength: 20
+        internet_service:
+          type: string
+          minLength: 1
+          maxLength: 20
+        online_security:
+          type: string
+          minLength: 1
+          maxLength: 20
+        online_backup:
+          type: string
+          minLength: 1
+          maxLength: 20
+        device_protection:
+          type: string
+          minLength: 1
+          maxLength: 20
+        tech_support:
+          type: string
+          minLength: 1
+          maxLength: 20
+        streaming_tv:
+          type: string
+          minLength: 1
+          maxLength: 20
+        streaming_movies:
+          type: string
+          minLength: 1
+          maxLength: 20
+        contract:
+          type: string
+          minLength: 1
+          maxLength: 20
+        paperless_billing:
+          type: boolean
+        payment_method:
+          type: string
+          minLength: 1
+          maxLength: 40
+        monthly_charges:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        total_charges:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        activo:
+          type: boolean
+      required:
+      - customer_id
+      - gender
+      - monthly_charges
+      - payment_method
+      - total_charges
+    ContractEnum:
+      enum:
+      - Month-to-month
+      - One year
+      - Two year
+      type: string
+      description: |-
+        * `Month-to-month` - Month-to-month
+        * `One year` - One year
+        * `Two year` - Two year
+    EstadoEnum:
+      enum:
+      - procesando
+      - completado
+      - completado_errores
+      - fallido
+      type: string
+      description: |-
+        * `procesando` - Procesando
+        * `completado` - Completado
+        * `completado_errores` - Completado con errores
+        * `fallido` - Fallido
+    InternetServiceEnum:
+      enum:
+      - DSL
+      - Fiber optic
+      - 'No'
+      type: string
+      description: |-
+        * `DSL` - DSL
+        * `Fiber optic` - Fiber optic
+        * `No` - No
+    InternetServiceOptionEnum:
+      enum:
+      - 'Yes'
+      - 'No'
+      - No internet service
+      type: string
+      description: |-
+        * `Yes` - Yes
+        * `No` - No
+        * `No internet service` - No internet service
+    Login:
+      type: object
+      properties:
+        username:
+          type: string
+      required:
+      - username
+    LoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - password
+      - username
+    LotePrediccion:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        creado_por:
+          type: string
+          readOnly: true
+        nombre_archivo:
+          type: string
+          maxLength: 255
+        estado:
+          $ref: '#/components/schemas/EstadoEnum'
+        total_registros:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        registros_exitosos:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        registros_fallidos:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        errores: {}
+        request_id:
+          type: string
+          maxLength: 100
+        request_hash:
+          type: string
+          maxLength: 64
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+        finalizado_en:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - creado_en
+      - creado_por
+      - id
+    MultipleLinesEnum:
+      enum:
+      - 'Yes'
+      - 'No'
+      - No phone service
+      type: string
+      description: |-
+        * `Yes` - Yes
+        * `No` - No
+        * `No phone service` - No phone service
+    NivelRiesgoEnum:
+      enum:
+      - bajo
+      - medio
+      - alto
+      type: string
+      description: |-
+        * `bajo` - Bajo
+        * `medio` - Medio
+        * `alto` - Alto
+    PaginatedClienteList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cliente'
+    PaginatedLotePrediccionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LotePrediccion'
+    PaginatedPrediccionList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Prediccion'
+    PaginatedUsuarioList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Usuario'
+    PaginatedVersionModeloList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/VersionModelo'
+    PatchedClienteRequest:
+      type: object
+      properties:
+        customer_id:
+          type: string
+          minLength: 1
+          title: Codigo de cliente
+          maxLength: 50
+        gender:
+          $ref: '#/components/schemas/ClienteGenderEnum'
+        senior_citizen:
+          type: boolean
+        partner:
+          type: boolean
+        dependents:
+          type: boolean
+        tenure:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          title: Meses de permanencia
+        phone_service:
+          type: boolean
+        multiple_lines:
+          type: string
+          minLength: 1
+          maxLength: 20
+        internet_service:
+          type: string
+          minLength: 1
+          maxLength: 20
+        online_security:
+          type: string
+          minLength: 1
+          maxLength: 20
+        online_backup:
+          type: string
+          minLength: 1
+          maxLength: 20
+        device_protection:
+          type: string
+          minLength: 1
+          maxLength: 20
+        tech_support:
+          type: string
+          minLength: 1
+          maxLength: 20
+        streaming_tv:
+          type: string
+          minLength: 1
+          maxLength: 20
+        streaming_movies:
+          type: string
+          minLength: 1
+          maxLength: 20
+        contract:
+          type: string
+          minLength: 1
+          maxLength: 20
+        paperless_billing:
+          type: boolean
+        payment_method:
+          type: string
+          minLength: 1
+          maxLength: 40
+        monthly_charges:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        total_charges:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        activo:
+          type: boolean
+    PatchedUsuarioRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          title: Correo electronico
+          maxLength: 254
+        first_name:
+          type: string
+          title: Nombre
+          maxLength: 150
+        last_name:
+          type: string
+          title: Apellidos
+          maxLength: 150
+        rol:
+          $ref: '#/components/schemas/RolEnum'
+        cargo:
+          type: string
+          maxLength: 100
+    PaymentMethodEnum:
+      enum:
+      - Electronic check
+      - Mailed check
+      - Bank transfer (automatic)
+      - Credit card (automatic)
+      type: string
+      description: |-
+        * `Electronic check` - Electronic check
+        * `Mailed check` - Mailed check
+        * `Bank transfer (automatic)` - Bank transfer (automatic)
+        * `Credit card (automatic)` - Credit card (automatic)
+    Prediccion:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        cliente_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        referencia_cliente:
+          type: string
+          maxLength: 64
+        abandono_predicho:
+          type: boolean
+        probabilidad:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+        nivel_riesgo:
+          $ref: '#/components/schemas/NivelRiesgoEnum'
+        explicacion: {}
+        plan_accion:
+          readOnly: true
+        version_modelo:
+          type: string
+          readOnly: true
+        request_id:
+          type: string
+          maxLength: 100
+        duracion_ms:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+        creado_por:
+          type: string
+          readOnly: true
+        creado_en:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - abandono_predicho
+      - cliente_id
+      - creado_en
+      - creado_por
+      - id
+      - nivel_riesgo
+      - plan_accion
+      - probabilidad
+      - version_modelo
+    PrediccionEntradaGenderEnum:
+      enum:
+      - Female
+      - Male
+      type: string
+      description: |-
+        * `Female` - Female
+        * `Male` - Male
+    PrediccionEntradaRequest:
+      type: object
+      properties:
+        cliente:
+          type: integer
+          writeOnly: true
+        customerID:
+          type: string
+          maxLength: 50
+        gender:
+          $ref: '#/components/schemas/PrediccionEntradaGenderEnum'
+        SeniorCitizen:
+          type: integer
+          maximum: 1
+          minimum: 0
+        Partner:
+          $ref: '#/components/schemas/YesNoEnum'
+        Dependents:
+          $ref: '#/components/schemas/YesNoEnum'
+        tenure:
+          type: integer
+          maximum: 100
+          minimum: 0
+        PhoneService:
+          $ref: '#/components/schemas/YesNoEnum'
+        MultipleLines:
+          $ref: '#/components/schemas/MultipleLinesEnum'
+        InternetService:
+          $ref: '#/components/schemas/InternetServiceEnum'
+        OnlineSecurity:
+          $ref: '#/components/schemas/InternetServiceOptionEnum'
+        OnlineBackup:
+          $ref: '#/components/schemas/InternetServiceOptionEnum'
+        DeviceProtection:
+          $ref: '#/components/schemas/InternetServiceOptionEnum'
+        TechSupport:
+          $ref: '#/components/schemas/InternetServiceOptionEnum'
+        StreamingTV:
+          $ref: '#/components/schemas/InternetServiceOptionEnum'
+        StreamingMovies:
+          $ref: '#/components/schemas/InternetServiceOptionEnum'
+        Contract:
+          $ref: '#/components/schemas/ContractEnum'
+        PaperlessBilling:
+          $ref: '#/components/schemas/YesNoEnum'
+        PaymentMethod:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        MonthlyCharges:
+          type: number
+          format: double
+          maximum: 10000
+          minimum: 0
+        TotalCharges:
+          type: number
+          format: double
+          maximum: 1000000
+          minimum: 0
+    RolEnum:
+      enum:
+      - administrador
+      - investigador
+      - analista
+      type: string
+      description: |-
+        * `administrador` - Administrador
+        * `investigador` - Investigador
+        * `analista` - Analista
+    Usuario:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          readOnly: true
+          title: Nombre de usuario
+          description: 'Requerido. 150 carácteres como máximo. Únicamente letras,
+            dígitos y @/./+/-/_ '
+        email:
+          type: string
+          format: email
+          title: Correo electronico
+          maxLength: 254
+        first_name:
+          type: string
+          title: Nombre
+          maxLength: 150
+        last_name:
+          type: string
+          title: Apellidos
+          maxLength: 150
+        nombre:
+          type: string
+          readOnly: true
+        rol:
+          $ref: '#/components/schemas/RolEnum'
+        cargo:
+          type: string
+          maxLength: 100
+        is_active:
+          type: boolean
+          readOnly: true
+          title: Activo
+          description: Indica si el usuario debe ser tratado como activo. Desmarque
+            esta opción en lugar de borrar la cuenta.
+        date_joined:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Fecha de alta
+        last_login:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          title: Último inicio de sesión
+      required:
+      - date_joined
+      - email
+      - id
+      - is_active
+      - last_login
+      - nombre
+      - username
+    UsuarioCreate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        username:
+          type: string
+          title: Nombre de usuario
+          description: 'Requerido. 150 carácteres como máximo. Únicamente letras,
+            dígitos y @/./+/-/_ '
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: Correo electronico
+          maxLength: 254
+        first_name:
+          type: string
+          title: Nombre
+          maxLength: 150
+        last_name:
+          type: string
+          title: Apellidos
+          maxLength: 150
+        rol:
+          $ref: '#/components/schemas/RolEnum'
+        cargo:
+          type: string
+          maxLength: 100
+      required:
+      - email
+      - id
+      - username
+    UsuarioCreateRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          title: Nombre de usuario
+          description: 'Requerido. 150 carácteres como máximo. Únicamente letras,
+            dígitos y @/./+/-/_ '
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+          title: Correo electronico
+          maxLength: 254
+        first_name:
+          type: string
+          title: Nombre
+          maxLength: 150
+        last_name:
+          type: string
+          title: Apellidos
+          maxLength: 150
+        rol:
+          $ref: '#/components/schemas/RolEnum'
+        cargo:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+      required:
+      - email
+      - password
+      - username
+    UsuarioRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          title: Correo electronico
+          maxLength: 254
+        first_name:
+          type: string
+          title: Nombre
+          maxLength: 150
+        last_name:
+          type: string
+          title: Apellidos
+          maxLength: 150
+        rol:
+          $ref: '#/components/schemas/RolEnum'
+        cargo:
+          type: string
+          maxLength: 100
+      required:
+      - email
+    VersionModelo:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        version:
+          type: string
+          maxLength: 50
+        nombre:
+          type: string
+          maxLength: 120
+        algoritmo:
+          type: string
+          maxLength: 100
+        umbral:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+        metricas: {}
+        matriz_confusion: {}
+        importancia_variables: {}
+        configuracion: {}
+        activo:
+          type: boolean
+        entrenado_en:
+          type: string
+          format: date-time
+      required:
+      - algoritmo
+      - entrenado_en
+      - id
+      - nombre
+      - version
+    YesNoEnum:
+      enum:
+      - 'Yes'
+      - 'No'
+      type: string
+      description: |-
+        * `Yes` - Yes
+        * `No` - No
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: 'Formato: ApiKey ci_<prefijo>.<secreto>.'
+    TokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: 'Formato: Token <credencial>. Vigencia configurable por API_TOKEN_TTL_HOURS.'
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
+tags:
+- name: Autenticacion
+  description: Acceso de usuarios humanos.
+- name: Integracion
+  description: Contrato estable para CRM, ERP y sistemas ISP.
+- name: Predicciones
+  description: Inferencia, consulta, explicacion y exportacion.
+- name: Clientes
+  description: Gestion de clientes del prototipo.
+- name: Dashboard
+  description: Indicadores agregados para analistas.

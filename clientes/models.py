@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
 from django.db import models
+from ml.validation import validate_telco_consistency
 
 
 class Cliente(models.Model):
@@ -37,6 +39,26 @@ class Cliente(models.Model):
 
     def __str__(self):
         return self.customer_id
+
+    def clean(self):
+        super().clean()
+        yes_no = lambda value: "Yes" if value else "No"
+        payload = {
+            "PhoneService": yes_no(self.phone_service), "MultipleLines": self.multiple_lines,
+            "InternetService": self.internet_service, "OnlineSecurity": self.online_security,
+            "OnlineBackup": self.online_backup, "DeviceProtection": self.device_protection,
+            "TechSupport": self.tech_support, "StreamingTV": self.streaming_tv,
+            "StreamingMovies": self.streaming_movies,
+        }
+        field_map = {
+            "MultipleLines": "multiple_lines", "OnlineSecurity": "online_security",
+            "OnlineBackup": "online_backup", "DeviceProtection": "device_protection",
+            "TechSupport": "tech_support", "StreamingTV": "streaming_tv",
+            "StreamingMovies": "streaming_movies",
+        }
+        errors = validate_telco_consistency(payload)
+        if errors:
+            raise ValidationError({field_map.get(key, key): value for key, value in errors.items()})
 
     def to_model_payload(self):
         yes_no = lambda value: "Yes" if value else "No"

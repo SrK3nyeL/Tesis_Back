@@ -2,6 +2,17 @@
 
 Esta guía cubre la preparación de Django. El dominio, certificado TLS, servidor WSGI/ASGI y proxy inverso dependen de la infraestructura elegida.
 
+## Inicio reproducible con Docker
+
+El repositorio incluye una imagen de Django/Gunicorn y PostgreSQL 17 para validar portabilidad sin depender de SQLite:
+
+```powershell
+Copy-Item .env.production.example .env
+docker compose up --build
+```
+
+Antes de usarlo fuera de una máquina local, reemplace `DJANGO_SECRET_KEY`, `DB_PASSWORD`, dominios y opciones HTTPS. El `docker-compose.yml` incluido publica HTTP local deliberadamente; TLS debe terminar en un proxy inverso y las variables seguras deben activarse en el despliegue real.
+
 ## 1. Configuración
 
 Copie `.env.production.example` como `.env` en el servidor y reemplace todos los valores de ejemplo. Genere una clave segura sin guardarla en el historial del repositorio:
@@ -44,6 +55,20 @@ La clave se muestra una vez. Guárdela en el gestor de secretos del consumidor, 
 - `GET /health/`: proceso y base de datos disponibles.
 - `GET /ready/`: base de datos y artefacto del modelo listos.
 - `GET /api/v1/integracion/esquema/`: contrato de entrada.
+- `GET /api/schema/`: contrato OpenAPI descargable.
+- `GET /api/docs/`: documentación y pruebas interactivas Swagger UI.
+
+Antes de desplegar una versión ejecute:
+
+```powershell
+python manage.py check --deploy
+python manage.py makemigrations --check --dry-run
+python manage.py spectacular --file docs\openapi.yml --validate
+coverage run manage.py test
+coverage report --fail-under=80
+```
+
+El flujo de CI ejecuta la suite con SQLite y PostgreSQL. La cobertura mínima aceptada es 80 %.
 
 El balanceador debe enviar tráfico únicamente cuando `/ready/` responda HTTP 200.
 
@@ -55,3 +80,6 @@ El balanceador debe enviar tráfico únicamente cuando `/ready/` responda HTTP 2
 - supervise errores 401, 403, 409, 429 y 503;
 - no registre cuerpos JSON, contraseñas, tokens ni API keys;
 - mantenga el artefacto Joblib bajo control de acceso y verifique su procedencia.
+- revise periódicamente la bitácora `RegistroAuditoria` desde Django Admin;
+- confirme que el SHA-256 y el tamaño del artefacto coincidan con la versión aprobada;
+- configure la retención de la bitácora y las copias de seguridad según la política institucional.

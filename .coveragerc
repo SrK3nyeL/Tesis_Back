@@ -1,0 +1,22 @@
+[run]
+branch = True
+source = clientes,config,dashboard,integraciones,predicciones,usuarios
+omit =
+    */migrations/*
+    */tests.py
+    */test_*.py
+    manage.py
+
+[report]
+show_missing = True
+skip_covered = True
+precision = 1
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:
+
+[html]
+directory = htmlcov
+
+[xml]
+output = coverage.xml

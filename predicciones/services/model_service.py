@@ -1,4 +1,5 @@
 import json
+import hashlib
 import math
 import threading
 from datetime import datetime, timezone
@@ -43,6 +44,18 @@ class ChurnModelService:
             raise ModeloNoDisponible("El artefacto no declara las columnas de entrada.")
 
         timestamp = datetime.fromtimestamp(mtime, tz=timezone.utc)
+        configuration = dict(artifact.get("configuration", artifact.get("configuracion", {})) or {})
+        digest = hashlib.sha256()
+        with path.open("rb") as artifact_file:
+            for block in iter(lambda: artifact_file.read(1024 * 1024), b""):
+                digest.update(block)
+        configuration.update({
+            "artifact_sha256": digest.hexdigest(),
+            "artifact_size_bytes": path.stat().st_size,
+            "bootstrap_intervals": artifact.get("bootstrap_intervals", {}),
+            "kpi_results": artifact.get("kpi_results", {}),
+            "calibration": artifact.get("calibration", {}),
+        })
         artifact.update({
             "pipeline": pipeline,
             "threshold": float(artifact.get("threshold", artifact.get("umbral", 0.5))),
@@ -56,7 +69,7 @@ class ChurnModelService:
             "feature_importances": artifact.get(
                 "feature_importances", artifact.get("importancia_variables", [])
             ),
-            "configuration": artifact.get("configuration", artifact.get("configuracion", {})),
+            "configuration": configuration,
         })
         if not 0 < artifact["threshold"] < 1:
             raise ModeloNoDisponible("El umbral del artefacto debe estar entre 0 y 1.")

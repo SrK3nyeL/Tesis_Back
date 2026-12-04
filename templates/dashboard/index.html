@@ -28,6 +28,23 @@
         {% else %}<p class="empty">Ejecuta <code>python manage.py entrenar_modelo</code> para publicar el modelo.</p>{% endif %}
       </article>
     </section>
+    <section class="grid-two analytics-grid">
+      <article class="panel chart-panel">
+        <div class="panel-title"><div><p class="eyebrow">Evolucion</p><h2>Predicciones por fecha</h2></div><span>Ultimos 14 dias con actividad</span></div>
+        <canvas id="trendChart" class="trend-chart" height="260" aria-label="Grafico de predicciones y probabilidad promedio" role="img"></canvas>
+        <div class="chart-legend"><span><i class="legend-total"></i>Predicciones</span><span><i class="legend-probability"></i>Probabilidad promedio</span></div>
+        {% if not tendencia %}<p class="empty chart-empty">El grafico aparecera cuando existan predicciones.</p>{% endif %}
+      </article>
+      <article class="panel">
+        <div class="panel-title"><div><p class="eyebrow">Cartera</p><h2>Clientes por contrato</h2></div><span>{{ clientes_registrados }} activos</span></div>
+        <div class="contract-bars">
+          {% for item in contratos %}
+          <div class="contract-row"><label><b>{{ item.contract }}</b><span>{{ item.total }} clientes</span></label><div><i style="width:{{ item.porcentaje }}%"></i></div><strong>{{ item.porcentaje }}%</strong></div>
+          {% empty %}<p class="empty">Registra clientes para visualizar su distribucion contractual.</p>{% endfor %}
+        </div>
+      </article>
+    </section>
+    {{ tendencia|json_script:"dashboard-trend-data" }}
     <section class="panel table-panel">
       <div class="panel-title"><div><p class="eyebrow">Atencion prioritaria</p><h2>Clientes con riesgo alto</h2></div><a href="{% url 'dashboard:resultados' %}?riesgo=alto">Ver todos</a></div>
       <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Probabilidad</th><th>Modelo</th><th>Fecha</th></tr></thead><tbody>

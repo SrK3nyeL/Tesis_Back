@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import authenticate
 from rest_framework import generics, status, viewsets
 from rest_framework.authtoken.models import Token
@@ -8,7 +9,9 @@ from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Usuario
 from .permissions import EsAdministrador
-from .serializers import LoginSerializer, UsuarioCreateSerializer, UsuarioSerializer
+from .serializers import EmptySerializer, LoginSerializer, UsuarioCreateSerializer, UsuarioSerializer
+from integraciones.audit import registrar_evento
+from integraciones.models import RegistroAuditoria
 
 
 class LoginView(generics.GenericAPIView):
@@ -27,14 +30,30 @@ class LoginView(generics.GenericAPIView):
         )
         if user is None or not user.is_active:
             return Response({"detalle": "Credenciales invalidas o cuenta inactiva."}, status=status.HTTP_401_UNAUTHORIZED)
-        token, _ = Token.objects.get_or_create(user=user)
-        return Response({"token": token.key, "usuario": UsuarioSerializer(user).data})
+        # Un nuevo inicio de sesion rota el token anterior y reinicia su vigencia.
+        Token.objects.filter(user=user).delete()
+        token = Token.objects.create(user=user)
+        registrar_evento(
+            evento="auth.login", resultado=RegistroAuditoria.Resultado.EXITOSO,
+            request=request, usuario=user, recurso="usuario", recurso_id=user.pk,
+        )
+        return Response({
+            "token": token.key,
+            "token_type": "Token",
+            "expires_in_hours": settings.API_TOKEN_TTL_HOURS,
+            "usuario": UsuarioSerializer(user).data,
+        })
 
 
 class LogoutView(generics.GenericAPIView):
     permission_classes = [IsAuthenticated]
+    serializer_class = EmptySerializer
 
     def post(self, request):
+        registrar_evento(
+            evento="auth.logout", resultado=RegistroAuditoria.Resultado.EXITOSO,
+            request=request, recurso="usuario", recurso_id=request.user.pk,
+        )
         Token.objects.filter(user=request.user).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 

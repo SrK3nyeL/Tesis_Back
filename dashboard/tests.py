@@ -6,7 +6,7 @@ from rest_framework.test import APITestCase
 
 from clientes.models import Cliente
 from predicciones.models import LotePrediccion, Prediccion
-from integraciones.models import CredencialAPI
+from integraciones.models import CredencialAPI, RegistroAuditoria
 from usuarios.models import Usuario
 
 
@@ -40,6 +40,8 @@ class DashboardTests(APITestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Churn Intelligence")
+        self.assertContains(response, 'id="trendChart"')
+        self.assertContains(response, 'id="dashboard-trend-data"')
 
 
 class FrontendOperativoTests(APITestCase):
@@ -162,3 +164,5 @@ class FrontendOperativoTests(APITestCase):
         self.assertRedirects(revoked, "/credenciales-api/")
         credential.refresh_from_db()
         self.assertFalse(credential.activa)
+        self.assertTrue(RegistroAuditoria.objects.filter(evento="apikey.creada").exists())
+        self.assertTrue(RegistroAuditoria.objects.filter(evento="apikey.revocada").exists())

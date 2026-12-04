@@ -8,6 +8,8 @@ from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from .models import LotePrediccion, Prediccion, VersionModelo
 from .serializers import (
@@ -18,7 +20,7 @@ from .serializers import (
 )
 from .services.model_service import ChurnModelService, ModeloNoDisponible
 from .services.prediction_service import guardar_prediccion, procesar_lote
-from integraciones.schema import CSV_COLUMNS
+from integraciones.schema import CSV_COLUMNS, csv_header_errors
 from usuarios.permissions import puede_ver_global
 
 
@@ -29,6 +31,7 @@ def safe_csv_cell(value):
 
 
 class PrediccionIndividualView(APIView):
+    @extend_schema(tags=["Predicciones"], request=PrediccionEntradaSerializer, responses=PrediccionSerializer)
     def post(self, request):
         serializer = PrediccionEntradaSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
@@ -42,6 +45,7 @@ class PrediccionIndividualView(APIView):
 class PrediccionLoteView(APIView):
     parser_classes = (MultiPartParser, FormParser, JSONParser)
 
+    @extend_schema(tags=["Predicciones"], request=OpenApiTypes.OBJECT, responses=LotePrediccionSerializer)
     def post(self, request):
         uploaded = request.FILES.get("archivo")
         if uploaded:
@@ -54,9 +58,13 @@ class PrediccionLoteView(APIView):
             except UnicodeDecodeError:
                 return Response({"detalle": "El CSV debe estar codificado en UTF-8."}, status=400)
             reader = csv.DictReader(io.StringIO(content))
-            missing = [column for column in CSV_COLUMNS if column not in (reader.fieldnames or [])]
-            if missing:
-                return Response({"detalle": "Faltan columnas requeridas.", "columnas_faltantes": missing}, status=400)
+            header_errors = csv_header_errors(reader.fieldnames)
+            if header_errors["missing"] or header_errors["unexpected"]:
+                return Response({
+                    "detalle": "La cabecera no coincide con el contrato CSV.",
+                    "columnas_faltantes": header_errors["missing"],
+                    "columnas_desconocidas": header_errors["unexpected"],
+                }, status=400)
             rows = list(reader)
             file_name = uploaded.name
         else:
@@ -78,7 +86,9 @@ class PrediccionLoteView(APIView):
 
 
 class PrediccionViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Prediccion.objects.all()
     serializer_class = PrediccionSerializer
+    lookup_value_converter = "int"
 
     def get_queryset(self):
         queryset = Prediccion.objects.select_related("cliente", "version_modelo", "creado_por")
@@ -130,6 +140,7 @@ class LotePrediccionListView(generics.ListAPIView):
 
 
 class ModeloActivoView(APIView):
+    @extend_schema(tags=["Predicciones"], responses=VersionModeloSerializer)
     def get(self, request):
         try:
             model = ChurnModelService.version_modelo()
